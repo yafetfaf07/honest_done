@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage> {
         },
       ),
       // The dashboard draws its own FocusForge header.
-      appBar: _selectedIndex == 0
+      appBar: _selectedIndex <= 1
           ? null
           : AppBar(
               title: Text(_navLabels[_selectedIndex]),

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/pages/goals_page.dart';
 import 'package:personal_prod/pages/tasks_page.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
@@ -459,7 +460,12 @@ class _ActiveGoalsCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const _SectionLabel('ACTIVE GOALS'),
-              Icon(Icons.track_changes, size: 16, color: _D.blue),
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const GoalsPage()),
+                ),
+                child: const Icon(Icons.track_changes, size: 16, color: _D.blue),
+              ),
             ],
           ),
           const SizedBox(height: 12),
