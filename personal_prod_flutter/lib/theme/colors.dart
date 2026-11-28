@@ -1,62 +1,87 @@
 import 'package:flutter/material.dart';
 
 /// Tier 1 primitives. Named by hue and step. Never applied in a widget.
+/// Dark-first, purple-dominant palette for Forge deep-work experience.
 abstract final class AppPalette {
   const AppPalette._();
 
-  static const Color accent50 = Color(0xFFF3F6FF);
-  static const Color accent100 = Color(0xFFE4EBFE);
-  static const Color accent200 = Color(0xFFCAD8FE);
-  static const Color accent300 = Color(0xFFA4BBFE);
-  static const Color accent400 = Color(0xFF7593FD);
-  static const Color accent500 = Color(0xFF516EF6);
-  static const Color accent600 = Color(0xFF3E55E3);
-  static const Color accent700 = Color(0xFF3447C5);
-  static const Color accent800 = Color(0xFF2A3AA4);
-  static const Color accent900 = Color(0xFF24338A);
-  static const Color accent950 = Color(0xFF131D5B);
+  // Purple accent system (primary brand color)
+  static const Color purple50 = Color(0xFFEDE1FF);
+  static const Color purple100 = Color(0xFFD9BFFF);
+  static const Color purple200 = Color(0xFFBF93FF);
+  static const Color purple300 = Color(0xFFA66FFF);
+  static const Color purple400 = Color(0xFF9354FF);
+  static const Color purple500 = Color(0xFF8B43FF);
+  static const Color purple600 = Color(0xFF7D2FFF);
+  static const Color purple700 = Color(0xFF6B1BE8);
+  static const Color purple800 = Color(0xFF5910BF);
+  static const Color purple900 = Color(0xFF400880);
+  static const Color purple950 = Color(0xFF2A0559);
 
-  static const Color neutral50 = Color(0xFFF7FAFD);
-  static const Color neutral100 = Color(0xFFEEF1F6);
-  static const Color neutral200 = Color(0xFFDEE2E8);
-  static const Color neutral300 = Color(0xFFCBD0D7);
-  static const Color neutral400 = Color(0xFFACB2BA);
-  static const Color neutral500 = Color(0xFF899099);
-  static const Color neutral600 = Color(0xFF6E757F);
-  static const Color neutral700 = Color(0xFF575E68);
-  static const Color neutral800 = Color(0xFF404751);
-  static const Color neutral900 = Color(0xFF2A313A);
-  static const Color neutral950 = Color(0xFF161C24);
+  // Dark background + surface system (dark-first)
+  static const Color dark50 = Color(0xFF0F0F1E);
+  static const Color dark100 = Color(0xFF1A1A2E);
+  static const Color dark200 = Color(0xFF252540);
+  static const Color dark300 = Color(0xFF2F2F4A);
+  static const Color dark400 = Color(0xFF3A3A54);
+  static const Color dark500 = Color(0xFF47475F);
+  static const Color dark600 = Color(0xFF56566B);
+  static const Color dark700 = Color(0xFF6B6B7F);
+  static const Color dark800 = Color(0xFF7F7F8F);
+  static const Color dark900 = Color(0xFF9FA0B0);
+  static const Color dark950 = Color(0xFFA8A9B8);
 
-  static const Color category50 = Color(0xFFFFEFDE);
-  static const Color category100 = Color(0xFFFED4A5);
-  static const Color category300 = Color(0xFFF0A43D);
-  static const Color category400 = Color(0xFFDE8F13);
-  static const Color category500 = Color(0xFFC47E0C);
-  static const Color category600 = Color(0xFFA06608);
-  static const Color category700 = Color(0xFF825102);
-  static const Color category800 = Color(0xFF653E01);
-  static const Color category900 = Color(0xFF482C01);
+  // Accent colors for variety (from design screenshots)
+  static const Color orange50 = Color(0xFFFFEDE0);
+  static const Color orange100 = Color(0xFFFFD4B5);
+  static const Color orange300 = Color(0xFFFF9D5C);
+  static const Color orange400 = Color(0xFFFF8A3D);
+  static const Color orange500 = Color(0xFFFB7C2E);
+  static const Color orange600 = Color(0xFFEC6A1A);
+  static const Color orange700 = Color(0xFFD45C0E);
+  static const Color orange800 = Color(0xFFB84D07);
+  static const Color orange900 = Color(0xFF943F04);
 
-  static const Color success50 = Color(0xFFDFFAE5);
-  static const Color success100 = Color(0xFFAEECBE);
-  static const Color success300 = Color(0xFF62D286);
-  static const Color success400 = Color(0xFF40BF6F);
-  static const Color success500 = Color(0xFF2BA95D);
-  static const Color success600 = Color(0xFF168B49);
-  static const Color success700 = Color(0xFF10703A);
-  static const Color success800 = Color(0xFF005729);
-  static const Color success900 = Color(0xFF003E1C);
+  // Complementary hues
+  static const Color green50 = Color(0xFFDFFAE5);
+  static const Color green100 = Color(0xFFAEECBE);
+  static const Color green300 = Color(0xFF62D286);
+  static const Color green400 = Color(0xFF40BF6F);
+  static const Color green500 = Color(0xFF2BA95D);
+  static const Color green600 = Color(0xFF168B49);
+  static const Color green700 = Color(0xFF10703A);
+  static const Color green800 = Color(0xFF005729);
+  static const Color green900 = Color(0xFF003E1C);
 
-  static const Color danger50 = Color(0xFFFDEBE9);
-  static const Color danger100 = Color(0xFFFFC9C1);
-  static const Color danger300 = Color(0xFFFF8B7D);
-  static const Color danger400 = Color(0xFFFB6254);
-  static const Color danger500 = Color(0xFFE4473D);
-  static const Color danger600 = Color(0xFFC33029);
-  static const Color danger700 = Color(0xFFA12721);
-  static const Color danger800 = Color(0xFF831B16);
-  static const Color danger900 = Color(0xFF620A09);
+  static const Color blue50 = Color(0xFFE0F2FE);
+  static const Color blue100 = Color(0xFFB3E5FC);
+  static const Color blue300 = Color(0xFF4FC3F7);
+  static const Color blue400 = Color(0xFF29B6F6);
+  static const Color blue500 = Color(0xFF03A9F4);
+  static const Color blue600 = Color(0xFF039BE5);
+  static const Color blue700 = Color(0xFF0288D1);
+  static const Color blue800 = Color(0xFF0277BD);
+  static const Color blue900 = Color(0xFF01579B);
+
+  static const Color cyan50 = Color(0xFFE0FFFF);
+  static const Color cyan100 = Color(0xFFB2EBFF);
+  static const Color cyan300 = Color(0xFF4DD0FF);
+  static const Color cyan400 = Color(0xFF26C6FF);
+  static const Color cyan500 = Color(0xFF00BCD4);
+  static const Color cyan600 = Color(0xFF00ACC1);
+  static const Color cyan700 = Color(0xFF0097A7);
+  static const Color cyan800 = Color(0xFF00838F);
+  static const Color cyan900 = Color(0xFF006064);
+
+  static const Color red50 = Color(0xFFFDEBE9);
+  static const Color red100 = Color(0xFFFFC9C1);
+  static const Color red300 = Color(0xFFFF8B7D);
+  static const Color red400 = Color(0xFFFB6254);
+  static const Color red500 = Color(0xFFE4473D);
+  static const Color red600 = Color(0xFFC33029);
+  static const Color red700 = Color(0xFFA12721);
+  static const Color red800 = Color(0xFF831B16);
+  static const Color red900 = Color(0xFF620A09);
 }
 
 /// Tier 2 semantics. Named by the job they do. This is the only tier widgets
@@ -126,61 +151,63 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color dangerText;
 
   static const AppColors light = AppColors(
-    bgPage: AppPalette.neutral50,
-    bgSurface: Color(0xFFFFFFFF),
-    bgSunken: AppPalette.neutral100,
-    bgRaised: Color(0xFFFFFFFF),
-    textPrimary: AppPalette.neutral900,
-    textSecondary: AppPalette.neutral700,
-    textMuted: AppPalette.neutral600,
-    textOnAccent: Color(0xFFFFFFFF),
-    borderSubtle: AppPalette.neutral200,
-    borderDefault: AppPalette.neutral500,
-    borderStrong: AppPalette.neutral400,
-    borderSeparator: AppPalette.neutral300,
-    borderFocus: AppPalette.accent600,
-    accentSubtle: AppPalette.accent50,
-    accentSolid: AppPalette.accent600,
-    accentHover: AppPalette.accent700,
-    accentText: AppPalette.accent700,
-    categorySubtle: AppPalette.category50,
-    categorySolid: AppPalette.category500,
-    categoryText: AppPalette.category700,
-    successSubtle: AppPalette.success50,
-    successSolid: AppPalette.success500,
-    successText: AppPalette.success700,
-    dangerSubtle: AppPalette.danger50,
-    dangerSolid: AppPalette.danger600,
-    dangerText: AppPalette.danger700,
+    // Use dark theme as default (dark-first design)
+    bgPage: AppPalette.dark100,
+    bgSurface: AppPalette.dark200,
+    bgSunken: AppPalette.dark50,
+    bgRaised: AppPalette.dark300,
+    textPrimary: AppPalette.dark950,
+    textSecondary: AppPalette.dark900,
+    textMuted: AppPalette.dark800,
+    textOnAccent: AppPalette.dark50,
+    borderSubtle: AppPalette.dark400,
+    borderDefault: AppPalette.dark500,
+    borderStrong: AppPalette.dark600,
+    borderSeparator: AppPalette.dark300,
+    borderFocus: AppPalette.purple400,
+    accentSubtle: AppPalette.purple950,
+    accentSolid: AppPalette.purple600,
+    accentHover: AppPalette.purple500,
+    accentText: AppPalette.purple300,
+    categorySubtle: AppPalette.orange900,
+    categorySolid: AppPalette.orange500,
+    categoryText: AppPalette.orange300,
+    successSubtle: AppPalette.green800,
+    successSolid: AppPalette.green500,
+    successText: AppPalette.green300,
+    dangerSubtle: AppPalette.red800,
+    dangerSolid: AppPalette.red500,
+    dangerText: AppPalette.red300,
   );
 
   static const AppColors dark = AppColors(
-    bgPage: AppPalette.neutral950,
-    bgSurface: AppPalette.neutral900,
-    bgSunken: AppPalette.neutral800,
-    bgRaised: AppPalette.neutral800,
-    textPrimary: AppPalette.neutral50,
-    textSecondary: AppPalette.neutral300,
-    textMuted: AppPalette.neutral400,
-    textOnAccent: AppPalette.neutral950,
-    borderSubtle: AppPalette.neutral700,
-    borderDefault: AppPalette.neutral500,
-    borderStrong: AppPalette.neutral400,
-    borderSeparator: AppPalette.neutral700,
-    borderFocus: AppPalette.accent300,
-    accentSubtle: AppPalette.accent900,
-    accentSolid: AppPalette.accent400,
-    accentHover: AppPalette.accent300,
-    accentText: AppPalette.accent300,
-    categorySubtle: AppPalette.category900,
-    categorySolid: AppPalette.category400,
-    categoryText: AppPalette.category300,
-    successSubtle: AppPalette.success900,
-    successSolid: AppPalette.success400,
-    successText: AppPalette.success300,
-    dangerSubtle: AppPalette.danger900,
-    dangerSolid: AppPalette.danger400,
-    dangerText: AppPalette.danger300,
+    // Dark-first theme as primary
+    bgPage: AppPalette.dark100,
+    bgSurface: AppPalette.dark200,
+    bgSunken: AppPalette.dark50,
+    bgRaised: AppPalette.dark300,
+    textPrimary: AppPalette.dark950,
+    textSecondary: AppPalette.dark900,
+    textMuted: AppPalette.dark800,
+    textOnAccent: AppPalette.dark50,
+    borderSubtle: AppPalette.dark400,
+    borderDefault: AppPalette.dark500,
+    borderStrong: AppPalette.dark600,
+    borderSeparator: AppPalette.dark300,
+    borderFocus: AppPalette.purple400,
+    accentSubtle: AppPalette.purple950,
+    accentSolid: AppPalette.purple600,
+    accentHover: AppPalette.purple500,
+    accentText: AppPalette.purple300,
+    categorySubtle: AppPalette.orange900,
+    categorySolid: AppPalette.orange500,
+    categoryText: AppPalette.orange300,
+    successSubtle: AppPalette.green800,
+    successSolid: AppPalette.green500,
+    successText: AppPalette.green300,
+    dangerSubtle: AppPalette.red800,
+    dangerSolid: AppPalette.red500,
+    dangerText: AppPalette.red300,
   );
 
   @override
@@ -280,9 +307,8 @@ extension AppColorsContext on BuildContext {
   AppColors get colors => Theme.of(this).extension<AppColors>()!;
 }
 
-/// The categorical hues a peer group can be told apart by. Two hues, because
-/// two things must be distinguishable at a glance; a third earns its place the
-/// day a third category ships.
+/// The categorical hues a peer group can be told apart by. Uses purple and orange
+/// as primary categorical distinctions in the Forge design system.
 enum GoalCategory { accent, category }
 
 extension GoalCategoryColors on GoalCategory {

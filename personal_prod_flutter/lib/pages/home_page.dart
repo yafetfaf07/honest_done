@@ -4,15 +4,18 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/add_task_sheet.dart';
 import 'package:personal_prod/components/custom_circular_progress.dart';
+import 'package:personal_prod/components/reminder_banner.dart';
 import 'package:personal_prod/components/state_views.dart';
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/components/tasks_list.dart';
 import 'package:personal_prod/models/models.dart';
-import 'package:personal_prod/pages/analytics_page.dart';
-import 'package:personal_prod/pages/goals_page.dart';
+import 'package:personal_prod/pages/focus_page.dart';
+import 'package:personal_prod/pages/plan_page.dart';
 import 'package:personal_prod/pages/profile_page.dart';
+import 'package:personal_prod/pages/ranks_page.dart';
+import 'package:personal_prod/pages/rooms_page.dart';
+import 'package:personal_prod/pages/stats_page.dart';
 import 'package:personal_prod/pages/tasks_page.dart';
-import 'package:personal_prod/pages/timer_page.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
@@ -27,19 +30,21 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-final List<IconData> _icons = [
+final List<IconData> _navIcons = [
   Icons.home,
-  Icons.track_changes,
   Icons.timer_sharp,
+  Icons.calendar_today,
   Icons.bar_chart,
+  // Icons.emoji_events,
   Icons.person_outline,
 ];
 
-final List<String> _pageTitles = [
+final List<String> _navLabels = [
   'Home',
-  'Goals',
-  'Timer',
-  'Analytics',
+  'Focus',
+  'Plan',
+  'Stats',
+  'Ranks',
   'Profile',
 ];
 
@@ -47,21 +52,13 @@ class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
   late final List<Widget> _pages = [
-    _HomeDashboard(
-      onOpenTimer: () => setState(() => _selectedIndex = 2),
-      onOpenTasks: () => _openAllTasks(),
-    ),
-    const GoalsPage(),
-    const TimerPage(),
-    const AnalyticsPage(),
+    _HomeDashboard(onOpenFocus: () => setState(() => _selectedIndex = 1)),
+    const FocusPage(),
+    const PlanPage(),
+    const StatsPage(),
+    const RanksPage(),
     const ProfilePage(),
   ];
-
-  Future<void> _openAllTasks() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const TasksPage()),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,90 +66,76 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       bottomNavigationBar: AnimatedBottomNavigationBar.builder(
-        itemCount: _icons.length,
+        itemCount: _navIcons.length,
         tabBuilder: (index, isActive) {
-          return Icon(
-            _icons[index],
-            color: isActive ? colors.accentSolid : colors.textMuted,
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _navIcons[index],
+                color: isActive ? colors.accentSolid : colors.textMuted,
+                size: 24,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _navLabels[index],
+                style: TextStyle(
+                  fontSize: 10,
+                  color: isActive ? colors.accentSolid : colors.textMuted,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                ),
+              ),
+            ],
           );
         },
         activeIndex: _selectedIndex,
         gapLocation: GapLocation.none,
         notchSmoothness: NotchSmoothness.verySmoothEdge,
-
-        leftCornerRadius: 32,
-        rightCornerRadius: 32,
+        leftCornerRadius: 0,
+        rightCornerRadius: 0,
         elevation: 10,
+        backgroundColor: colors.bgSurface,
         onTap: (int index) {
-          setState(() {
-            _selectedIndex = index;
-          });
+          setState(() => _selectedIndex = index);
         },
       ),
       appBar: AppBar(
-        title: Text(_pageTitles[_selectedIndex]),
-        leading: const Icon(Icons.menu),
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            onSelected: (String value) {
-              switch (value) {
-                case 'edit':
-                  break;
-                case 'delete':
-                  break;
-                case 'share':
-                  break;
-              }
-            },
-            itemBuilder: (BuildContext context) {
-              return [
-                const PopupMenuItem<String>(
-                  value: 'edit',
-                  child: ListTile(
-                    leading: Icon(Icons.edit, size: 20),
-                    title: Text('Edit widget'),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+        title: Text(_navLabels[_selectedIndex]),
+        leading: _selectedIndex == 0
+            ? IconButton(
+                icon: const Icon(Icons.menu),
+                onPressed: () {},
+              )
+            : const SizedBox.shrink(),
+        actions: _selectedIndex == 0
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.more_vert),
+                  onPressed: () {},
                 ),
-                const PopupMenuItem<String>(
-                  value: 'share',
-                  child: ListTile(
-                    leading: Icon(Icons.share, size: 20),
-                    title: Text('Share'),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem<String>(
-                  value: 'delete',
-                  child: ListTile(
-                    leading: Icon(Icons.delete, size: 20, color: colors.dangerText),
-                    title: Text(
-                      'Delete',
-                      style: TextStyle(color: colors.dangerText),
-                    ),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ];
-            },
+              ]
+            : null,
+      ),
+      body: Column(
+        children: [
+          const ReminderBanner(),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: _pages[_selectedIndex],
+            ),
           ),
         ],
-      ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: _pages[_selectedIndex],
       ),
     );
   }
 }
 
 class _HomeDashboard extends StatelessWidget {
-  const _HomeDashboard({required this.onOpenTimer, required this.onOpenTasks});
+  const _HomeDashboard({required this.onOpenFocus});
 
-  final VoidCallback onOpenTimer;
-  final VoidCallback onOpenTasks;
+  final VoidCallback onOpenFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -164,9 +147,7 @@ class _HomeDashboard extends StatelessWidget {
     return SingleChildScrollView(
       key: const ValueKey('home-dashboard'),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.layoutMargin,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.layoutMargin),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -178,69 +159,123 @@ class _HomeDashboard extends StatelessWidget {
                 color: colors.textSecondary,
               ),
             ),
-            const SizedBox(height: AppSpacing.spaceSm),
+            const SizedBox(height: AppSpacing.spaceMd),
+            // Quick focus card
             Container(
-              constraints: const BoxConstraints(minHeight: 80),
+              constraints: const BoxConstraints(minHeight: 100),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.spaceMd,
-                vertical: AppSpacing.spaceSm,
+                vertical: AppSpacing.spaceMd,
               ),
               decoration: BoxDecoration(
-                borderRadius: AppRadii.lgAll,
-                color: colors.bgSurface,
-                boxShadow: AppShadows.cardBorder(context),
+                borderRadius: AppRadii.mdAll,
+                gradient: LinearGradient(
+                  colors: [
+                    colors.accentSolid,
+                    colors.accentHover,
+                  ],
+                ),
+                boxShadow: AppShadows.elevated(context),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Focus Score',
-                          style: TextStyle(
+                          'Ready to focus?',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: colors.textOnAccent,
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: colors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.spaceXs),
+                        const SizedBox(height: AppSpacing.spaceSm),
                         Text(
-                          "You're in the top 5% of deep workers today!",
-                          style: TextStyle(color: colors.textSecondary),
+                          'Start a deep work session',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.textOnAccent.withAlpha(200),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.spaceSm),
-                  const CustomCircularProgress(),
+                  ElevatedButton(
+                    onPressed: onOpenFocus,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.textOnAccent,
+                      foregroundColor: colors.accentSolid,
+                    ),
+                    child: const Text('Start'),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.spaceXl),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.spaceLg - 2,
-                  end: AppSpacing.spaceLg,
-                  top: AppSpacing.spaceMd,
-                  bottom: AppSpacing.spaceMd,
+            // Today stats row
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.spaceMd),
+                    decoration: AppCard.surfaceCard(context),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Focused',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.spaceSm),
+                        Text(
+                          '45m',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.accentSolid,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadii.mdAll,
+                const SizedBox(width: AppSpacing.spaceMd),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.spaceMd),
+                    decoration: AppCard.surfaceCard(context),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Streak',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.spaceSm),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '🔥 ',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              '7',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              onPressed: onOpenTimer,
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.timer),
-                  SizedBox(width: AppSpacing.spaceSm),
-                  Text('Start Focus Session'),
-                ],
-              ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.spaceMd),
+            const SizedBox(height: AppSpacing.spaceXl),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -248,11 +283,15 @@ class _HomeDashboard extends StatelessWidget {
                   "TODAY'S TASKS",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
+                    fontSize: 12,
                     color: colors.textSecondary,
+                    letterSpacing: 0.5,
                   ),
                 ),
                 TextButton(
-                  onPressed: onOpenTasks,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const TasksPage()),
+                  ),
                   child: const Text('View All'),
                 ),
               ],
@@ -265,16 +304,12 @@ class _HomeDashboard extends StatelessWidget {
     );
   }
 
-  /// Greeting line. The dashboard used to always read "WELCOME BACK" with no
-  /// name, so there was nothing tying it to the signed-in account.
   static String _greeting(String? name) {
     final first = (name ?? '').trim().split(RegExp(r'\s+')).first;
     if (first.isEmpty) return 'WELCOME BACK';
     return 'WELCOME BACK, ${first.toUpperCase()}';
   }
 
-  /// Only tasks scheduled for today, capped so the dashboard does not grow
-  /// without bound.
   static List<Task> _tasksForToday(List<Task> upcoming) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -286,10 +321,6 @@ class _HomeDashboard extends StatelessWidget {
   }
 }
 
-/// The dashboard's task strip.
-///
-/// The four `TasksList()` widgets that stood here were the same hardcoded row
-/// repeated, so the count and content never changed.
 class _TodayTasks extends StatelessWidget {
   const _TodayTasks({required this.tasks});
 
@@ -307,11 +338,7 @@ class _TodayTasks extends StatelessWidget {
           horizontal: AppSpacing.spaceLg,
           vertical: AppSpacing.spaceXl,
         ),
-        decoration: BoxDecoration(
-          color: context.colors.bgSurface,
-          borderRadius: AppRadii.lgAll,
-          boxShadow: AppShadows.cardBorder(context),
-        ),
+        decoration: AppCard.surfaceCard(context),
         child: Column(
           children: [
             Text(
@@ -350,7 +377,6 @@ class _TodayTasks extends StatelessWidget {
     );
   }
 
-  /// Task creation needs a goal, since the backend keys tasks by goal id.
   static Future<void> _addTask(BuildContext context) async {
     if (context.read<GoalsProvider>().goals.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(

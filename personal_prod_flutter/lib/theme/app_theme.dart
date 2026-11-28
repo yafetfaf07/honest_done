@@ -15,8 +15,8 @@ abstract final class AppTheme {
       brightness: brightness,
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppPalette.accent600,
-        brightness: brightness,
+        seedColor: AppPalette.purple600,
+        brightness: Brightness.dark, // Force dark as primary
       ),
     );
 
@@ -56,12 +56,16 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: colors.accentSolid,
           foregroundColor: colors.textOnAccent,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.accentSolid,
           foregroundColor: colors.textOnAccent,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -69,12 +73,17 @@ abstract final class AppTheme {
         foregroundColor: colors.textOnAccent,
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: colors.accentText),
+        style: TextButton.styleFrom(
+          foregroundColor: colors.accentText,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.textPrimary,
           side: BorderSide(color: colors.borderDefault),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

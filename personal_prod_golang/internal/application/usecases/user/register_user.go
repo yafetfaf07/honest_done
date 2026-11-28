@@ -52,9 +52,6 @@ func (u *UserService) Register(ctx context.Context, dto *dtos.CreateUser) (*dtos
 		return nil, ErrEmailAlreadyExists
 	}
 
-	// bcrypt truncates beyond 72 bytes, and anything shorter than 8 characters
-	// is too weak to be worth hashing. Reject both instead of silently
-	// accepting a password whose tail had no effect.
 	if len(dto.Password) < 8 || len(dto.Password) > 72 {
 		return nil, ErrInvalidPassword
 	}
