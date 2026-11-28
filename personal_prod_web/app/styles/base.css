@@ -1,0 +1,94 @@
+/**
+ * Global base layer: focus handling, motion, selection and scrollbars.
+ *
+ * Everything here lives in the `base` cascade layer so component utilities
+ * can always override it.
+ */
+
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    .onboarding-step {
+      animation: onboarding-step-in 320ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+  }
+
+  @keyframes onboarding-step-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* One visible, full-strength focus ring for every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Never remove the ring without replacing it. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  /* Long-form copy should breathe; headings should not break awkwardly. */
+  body {
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  /* Scrollbars follow the theme instead of the OS. */
+  * {
+    scrollbar-color: var(--border-control) transparent;
+    scrollbar-width: thin;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border-control);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  /* Respect the user's motion preference everywhere, including animations
+     triggered by JavaScript. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

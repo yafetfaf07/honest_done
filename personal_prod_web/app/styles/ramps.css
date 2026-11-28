@@ -1,0 +1,83 @@
+/**
+ * Primitive color ramps.
+ *
+ * These are raw values. They are never applied to a component directly —
+ * every component reads a semantic token (see styles/tokens.css).
+ *
+ * Neutrals carry a faint violet tint (hue 296) so surfaces sit in the same
+ * family as the brand accent. The neutral ramp is densified at the dark end
+ * (925 / 975) because the dark theme needs four distinct surface steps
+ * (page, sunken, surface, raised) and those live in the bottom third.
+ */
+
+:root {
+  /* Neutral — cool violet-tinted greys */
+  --neutral-50: oklch(0.988 0.002 296);
+  --neutral-100: oklch(0.965 0.003 296);
+  --neutral-200: oklch(0.925 0.004 296);
+  --neutral-300: oklch(0.868 0.006 296);
+  --neutral-400: oklch(0.78 0.008 296);
+  --neutral-500: oklch(0.68 0.01 296);
+  --neutral-600: oklch(0.58 0.012 296);
+  --neutral-700: oklch(0.48 0.013 296);
+  --neutral-800: oklch(0.38 0.014 296);
+  --neutral-900: oklch(0.29 0.014 296);
+  --neutral-925: oklch(0.245 0.015 296);
+  --neutral-950: oklch(0.19 0.013 296);
+  --neutral-975: oklch(0.155 0.012 296);
+
+  /* Purple — brand accent */
+  --purple-50: oklch(0.975 0.012 296);
+  --purple-100: oklch(0.945 0.028 296);
+  --purple-200: oklch(0.895 0.058 296);
+  --purple-300: oklch(0.83 0.098 296);
+  --purple-400: oklch(0.75 0.15 296);
+  --purple-500: oklch(0.66 0.21 296);
+  --purple-600: oklch(0.57 0.25 296);
+  --purple-700: oklch(0.49 0.24 296);
+  --purple-800: oklch(0.4 0.2 296);
+  --purple-900: oklch(0.32 0.155 296);
+  --purple-950: oklch(0.24 0.105 296);
+
+  /* Green — success */
+  --green-50: oklch(0.975 0.02 155);
+  --green-100: oklch(0.945 0.045 155);
+  --green-200: oklch(0.895 0.085 155);
+  --green-300: oklch(0.83 0.13 155);
+  --green-400: oklch(0.745 0.155 155);
+  --green-500: oklch(0.66 0.165 155);
+  --green-600: oklch(0.585 0.155 155);
+  --green-700: oklch(0.5 0.13 155);
+  --green-800: oklch(0.42 0.105 155);
+  --green-900: oklch(0.33 0.075 155);
+  --green-950: oklch(0.24 0.045 155);
+
+  /* Amber — warning */
+  --amber-50: oklch(0.98 0.02 75);
+  --amber-100: oklch(0.95 0.045 75);
+  --amber-200: oklch(0.9 0.085 75);
+  --amber-300: oklch(0.845 0.12 75);
+  --amber-400: oklch(0.79 0.145 75);
+  --amber-500: oklch(0.75 0.16 75);
+  --amber-600: oklch(0.66 0.15 75);
+  --amber-700: oklch(0.56 0.125 70);
+  --amber-800: oklch(0.46 0.095 65);
+  --amber-900: oklch(0.36 0.065 60);
+  --amber-950: oklch(0.255 0.04 60);
+
+  /* Red — danger */
+  --red-50: oklch(0.975 0.015 25);
+  --red-100: oklch(0.945 0.035 25);
+  --red-200: oklch(0.895 0.07 25);
+  --red-300: oklch(0.83 0.11 25);
+  --red-400: oklch(0.755 0.15 25);
+  --red-500: oklch(0.66 0.185 25);
+  --red-600: oklch(0.59 0.215 25);
+  --red-700: oklch(0.5 0.19 25);
+  --red-800: oklch(0.42 0.155 25);
+  --red-900: oklch(0.33 0.115 25);
+  --red-950: oklch(0.24 0.075 25);
+
+  /* Pure white — the only non-ramp value, used for light-theme card surfaces */
+  --white: oklch(1 0 0);
+}

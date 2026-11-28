@@ -9,6 +9,7 @@ import 'package:personal_prod/components/state_views.dart';
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/components/tasks_list.dart';
 import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/pages/dashboard_page.dart';
 import 'package:personal_prod/pages/focus_page.dart';
 import 'package:personal_prod/pages/plan_page.dart';
 import 'package:personal_prod/pages/profile_page.dart';
@@ -52,7 +53,7 @@ class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
   late final List<Widget> _pages = [
-    _HomeDashboard(onOpenFocus: () => setState(() => _selectedIndex = 1)),
+    DashboardPage(onOpenFocus: () => setState(() => _selectedIndex = 1)),
     const FocusPage(),
     const PlanPage(),
     const StatsPage(),
@@ -100,23 +101,13 @@ class _HomePageState extends State<HomePage> {
           setState(() => _selectedIndex = index);
         },
       ),
-      appBar: AppBar(
-        title: Text(_navLabels[_selectedIndex]),
-        leading: _selectedIndex == 0
-            ? IconButton(
-                icon: const Icon(Icons.menu),
-                onPressed: () {},
-              )
-            : const SizedBox.shrink(),
-        actions: _selectedIndex == 0
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.more_vert),
-                  onPressed: () {},
-                ),
-              ]
-            : null,
-      ),
+      // The dashboard draws its own FocusForge header.
+      appBar: _selectedIndex == 0
+          ? null
+          : AppBar(
+              title: Text(_navLabels[_selectedIndex]),
+              leading: const SizedBox.shrink(),
+            ),
       body: Column(
         children: [
           const ReminderBanner(),

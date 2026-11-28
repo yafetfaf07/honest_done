@@ -64,14 +64,22 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
-
+/personal_prod_flutter/build
 # Symbolication related
 app.*.symbols
 
 # Obfuscation related
 app.*.map.json
-
+# This is a test for k6
+api_test.js
+users_300.csv
 # Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# k6 / API test scripts
+write_api_test.mjs
+
+# Flutter build output (any depth)
+**/build/

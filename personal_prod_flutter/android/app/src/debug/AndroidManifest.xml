@@ -4,4 +4,12 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- The backend is served over plain HTTP on a developer machine, which
+         Android blocks by default from API 28 onwards. Permitted here only, in
+         the debug manifest, so release builds stay HTTPS-only.
+
+         Merged into the <application> element declared in src/main.
+    -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

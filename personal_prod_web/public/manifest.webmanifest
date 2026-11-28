@@ -1,0 +1,11 @@
+{
+  "name": "Personal",
+  "short_name": "Personal",
+  "description": "A calm workspace for meaningful daily progress.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#2c2934",
+  "theme_color": "#2c2934",
+  "lang": "en",
+  "icons": [{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

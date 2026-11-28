@@ -1,0 +1,142 @@
+/**
+ * Semantic color tokens.
+ *
+ * Each token names a job, never a colour. Light is the base declaration in
+ * `:root`; dark overrides it on `.dark`. Every pairing below was verified
+ * against WCAG 2.2 minimums — see docs/contrast.md for the measured ratios.
+ *
+ * Dark is the default experience; `next-themes` writes the `class` attribute
+ * onto <html>, so `.dark` must stay a class selector.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --background: var(--neutral-50);
+  --foreground: var(--neutral-950);
+  --card: var(--white);
+  --card-foreground: var(--neutral-950);
+  --popover: var(--white);
+  --popover-foreground: var(--neutral-950);
+
+  /* Brand accent */
+  --primary: var(--purple-700);
+  --primary-foreground: var(--white);
+
+  /* Neutral fills */
+  --secondary: var(--neutral-100);
+  --secondary-foreground: var(--neutral-950);
+  --muted: var(--neutral-100);
+  --muted-foreground: var(--neutral-700);
+
+  /* Accent (hover / selected) */
+  --accent: var(--purple-50);
+  --accent-foreground: var(--purple-700);
+
+  /* Danger as text — must clear 4.5:1 on every surface it lands on */
+  --destructive: var(--red-700);
+
+  /* Borders */
+  --border: var(--neutral-200);
+  --input: var(--neutral-100);
+  --ring: var(--purple-700);
+  --border-control: var(--neutral-600);
+  --border-focus: var(--purple-700);
+
+  /* Status */
+  --success: var(--green-700);
+  --success-foreground: var(--white);
+  --success-text: var(--green-700);
+  --success-subtle: var(--green-50);
+  --warning: var(--amber-600);
+  --warning-foreground: var(--neutral-950);
+  --warning-text: var(--amber-700);
+  --warning-subtle: var(--amber-50);
+  --danger-solid: var(--red-700);
+  --danger-foreground: var(--white);
+  --text-on-status: var(--white);
+
+  /* Chart / data viz */
+  --chart-1: var(--purple-600);
+  --chart-2: var(--green-600);
+  --chart-3: var(--amber-500);
+  --chart-4: var(--red-500);
+  --chart-5: var(--neutral-500);
+
+  /* Sidebar */
+  --sidebar: var(--white);
+  --sidebar-foreground: var(--neutral-950);
+  --sidebar-primary: var(--purple-700);
+  --sidebar-primary-foreground: var(--white);
+  --sidebar-accent: var(--purple-50);
+  --sidebar-accent-foreground: var(--purple-700);
+  --sidebar-border: var(--neutral-200);
+  --sidebar-ring: var(--purple-700);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --background: var(--neutral-950);
+  --foreground: var(--neutral-50);
+  --card: var(--neutral-925);
+  --card-foreground: var(--neutral-50);
+  --popover: var(--neutral-900);
+  --popover-foreground: var(--neutral-50);
+
+  /* Brand accent */
+  --primary: var(--purple-600);
+  --primary-foreground: var(--white);
+
+  /* Neutral fills */
+  --secondary: var(--neutral-800);
+  --secondary-foreground: var(--neutral-50);
+  --muted: var(--neutral-975);
+  --muted-foreground: var(--neutral-500);
+
+  /* Accent (hover / selected) */
+  --accent: var(--purple-950);
+  --accent-foreground: var(--purple-300);
+
+  /* Danger as text — must clear 4.5:1 on every surface it lands on */
+  --destructive: var(--red-300);
+
+  /* Borders */
+  --border: var(--neutral-800);
+  --input: var(--neutral-975);
+  --ring: var(--purple-400);
+  --border-control: var(--neutral-600);
+  --border-focus: var(--purple-400);
+
+  /* Status */
+  --success: var(--green-500);
+  --success-foreground: var(--neutral-975);
+  --success-text: var(--green-300);
+  --success-subtle: var(--green-950);
+  --warning: var(--amber-400);
+  --warning-foreground: var(--neutral-950);
+  --warning-text: var(--amber-300);
+  --warning-subtle: var(--amber-950);
+  --danger-solid: var(--red-700);
+  --danger-foreground: var(--white);
+  --text-on-status: var(--neutral-975);
+
+  /* Chart / data viz */
+  --chart-1: var(--purple-400);
+  --chart-2: var(--green-400);
+  --chart-3: var(--amber-300);
+  --chart-4: var(--red-300);
+  --chart-5: var(--neutral-400);
+
+  /* Sidebar */
+  --sidebar: var(--neutral-925);
+  --sidebar-foreground: var(--neutral-50);
+  --sidebar-primary: var(--purple-600);
+  --sidebar-primary-foreground: var(--white);
+  --sidebar-accent: var(--purple-950);
+  --sidebar-accent-foreground: var(--purple-300);
+  --sidebar-border: var(--neutral-800);
+  --sidebar-ring: var(--purple-400);
+}
