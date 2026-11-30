@@ -47,18 +47,21 @@ func (t *taskRepository) findTaskByScheduleTime(ctx context.Context, goalID uuid
 	return count > 0
 }
 
-// isUniqueViolation reports whether err is a Postgres unique-constraint failure
-// (SQLSTATE 23505).
-func isUniqueViolation(err error) bool {
+// isScheduleTimeConflict reports a collision on the goal/schedule unique
+// index. Primary-key violations and other unique constraints are not schedule
+// conflicts and must not be returned as HTTP 409.
+func isScheduleTimeConflict(err error) bool {
 	if err == nil {
 		return false
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
-		return pgErr.Code == "23505"
+		return pgErr.Code == "23505" && pgErr.ConstraintName == "idx_goal_schedule"
 	}
-	// GORM's translated error string, for drivers that do not surface PgError.
-	return strings.Contains(err.Error(), "duplicate key value")
+	// Handle translated error messages for drivers that do not expose PgError.
+	message := err.Error()
+	return strings.Contains(message, "idx_goal_schedule") &&
+		(strings.Contains(message, "duplicate key") || strings.Contains(message, "unique constraint"))
 }
 
 func (t *taskRepository) CreateTask(ctx context.Context, task *entities.Task) (*entities.Task, error) {
@@ -83,6 +86,10 @@ func (t *taskRepository) CreateTask(ctx context.Context, task *entities.Task) (*
 		GoalID:        goal_id,
 		Status:        task.Status,
 	}
+	if !task.EndDate.IsZero() {
+		end := task.EndDate.UTC()
+		task_db.EndDate = &end
+	}
 	task_db.ID = uuid.New()
 	err = t.db.WithContext(ctx).Create(&task_db).Error
 
@@ -91,7 +98,7 @@ func (t *taskRepository) CreateTask(ctx context.Context, task *entities.Task) (*
 		// concurrent requests for the same slot can both pass the check and one
 		// loses on the unique index. Surface that as the same conflict error
 		// rather than a 500.
-		if isUniqueViolation(err) {
+		if isScheduleTimeConflict(err) {
 			return nil, usecase.ErrScheduleTimeConflict
 		}
 		return nil, err
@@ -101,11 +108,86 @@ func (t *taskRepository) CreateTask(ctx context.Context, task *entities.Task) (*
 		Title:         task_db.Title,
 		ScheduleTime:  scheduleTimeUTC,
 		CompletedTime: completedTimeUTC,
+		EndDate:       endDateValue(task_db.EndDate),
 		Status:        task_db.Status,
 		GoalID:        task.GoalID,
 	}
 
 	return task_entity, nil
+}
+
+// CreateTasks inserts a batch of tasks in a single transaction. All rows are
+// created or none are: a partial batch would leave the goal in a state the
+// client cannot reason about.
+func (t *taskRepository) CreateTasks(ctx context.Context, tasks []*entities.Task) (*[]entities.Task, error) {
+	if len(tasks) == 0 {
+		return nil, nil
+	}
+
+	goalID, err := uuid.Parse(tasks[0].GoalID)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]dbmodels.TodoTaskDB, 0, len(tasks))
+	for _, task := range tasks {
+		rowGoalID, err := uuid.Parse(task.GoalID)
+		if err != nil {
+			return nil, err
+		}
+		if rowGoalID != goalID {
+			return nil, errors.New("all tasks in a batch must belong to the same goal")
+		}
+		row := dbmodels.TodoTaskDB{
+			Title:        task.Title,
+			ScheduleTime: task.ScheduleTime.UTC(),
+			GoalID:       goalID,
+			Status:       task.Status,
+		}
+		// GormModel.ID is a UUID primary key with no database-side default.
+		// Give every batch row a distinct UUID before inserting.
+		row.ID = uuid.New()
+		if !task.EndDate.IsZero() {
+			end := task.EndDate.UTC()
+			row.EndDate = &end
+		}
+		rows = append(rows, row)
+	}
+
+	created := make([]entities.Task, 0, len(rows))
+	err = t.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&rows).Error; err != nil {
+			if isScheduleTimeConflict(err) {
+				return usecase.ErrScheduleTimeConflict
+			}
+			return err
+		}
+		for _, row := range rows {
+			created = append(created, entities.Task{
+				ID:           row.ID.String(),
+				Title:        row.Title,
+				ScheduleTime: row.ScheduleTime.UTC(),
+				EndDate:      endDateValue(row.EndDate),
+				Status:       row.Status,
+				GoalID:       row.GoalID.String(),
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &created, nil
+}
+
+// endDateValue dereferences an optional end date into the entity's value type,
+// returning the zero time when absent.
+func endDateValue(end *time.Time) time.Time {
+	if end == nil {
+		return time.Time{}
+	}
+	return *end
 }
 
 func (t *taskRepository) GetTaskByUserId(ctx context.Context, userId string) (*[]entities.Task, error) {
@@ -127,6 +209,7 @@ func (t *taskRepository) GetTaskByUserId(ctx context.Context, userId string) (*[
 			Title:         task.Title,
 			ScheduleTime:  task.ScheduleTime.UTC(),
 			CompletedTime: task.CompletedTime.UTC(),
+			EndDate:       endDateValue(task.EndDate),
 			Status:        task.Status,
 			GoalID:        task.GoalID.String(),
 		})
@@ -136,9 +219,9 @@ func (t *taskRepository) GetTaskByUserId(ctx context.Context, userId string) (*[
 
 func (t *taskRepository) FindTasksWithin5Minutes(ctx context.Context) (*[]entities.Task, error) {
 	// Use UTC for all time comparisons
-now := time.Now().In(time.FixedZone("UTC+3", 3*60*60))
+	now := time.Now().In(time.FixedZone("UTC+3", 3*60*60))
 
-fiveMinutesLater := now.Add(5 * time.Minute)
+	fiveMinutesLater := now.Add(5 * time.Minute)
 
 	var tasks []dbmodels.TodoTaskDB
 	err := t.db.WithContext(ctx).
@@ -157,6 +240,7 @@ fiveMinutesLater := now.Add(5 * time.Minute)
 			Title:         task.Title,
 			ScheduleTime:  task.ScheduleTime,
 			CompletedTime: task.CompletedTime,
+			EndDate:       endDateValue(task.EndDate),
 			Status:        task.Status,
 			GoalID:        task.GoalID.String(),
 		})
@@ -231,6 +315,7 @@ func (t *taskRepository) UpdateTaskStatus(ctx context.Context, taskID string, st
 		Title:         task.Title,
 		ScheduleTime:  task.ScheduleTime.UTC(),
 		CompletedTime: task.CompletedTime.UTC(),
+		EndDate:       endDateValue(task.EndDate),
 		Status:        task.Status,
 		GoalID:        task.GoalID.String(),
 	}, nil

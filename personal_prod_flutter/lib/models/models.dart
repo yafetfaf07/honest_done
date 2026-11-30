@@ -42,6 +42,8 @@ class Task {
     required this.completeTime,
     required this.status,
     required this.goalId,
+    this.description = '',
+    this.endDate,
   });
 
   static const String statusPending = 'pending';
@@ -49,7 +51,9 @@ class Task {
 
   final String id;
   final String title;
+  final String description;
   final DateTime scheduleTime;
+  final DateTime? endDate;
 
   /// Go's zero time when the task is not done, which serialises as
   /// `0001-01-01T00:00:00Z`. Treated as "no completion time".
@@ -64,10 +68,12 @@ class Task {
     return Task(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
       scheduleTime: _parseDate(json['schedule_time']),
       completeTime: _isGoZeroTime(rawComplete) ? null : rawComplete,
       status: json['status'] as String? ?? statusPending,
       goalId: json['goal_id'] as String? ?? '',
+      endDate: json['end_date'] == null ? null : _parseDate(json['end_date']),
     );
   }
 }
@@ -113,9 +119,9 @@ class Question {
       todoId: json['todo_id'] as String? ?? '',
       options: rawOptions is List
           ? rawOptions
-              .whereType<Map<String, dynamic>>()
-              .map(QuestionOption.fromJson)
-              .toList(growable: false)
+                .whereType<Map<String, dynamic>>()
+                .map(QuestionOption.fromJson)
+                .toList(growable: false)
           : const <QuestionOption>[],
     );
   }

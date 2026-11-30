@@ -35,14 +35,16 @@ class GoalDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = context.watch<GoalsProvider>().goals.firstWhere(
-          (g) => g.id == goal.id,
-          orElse: () => goal,
-        );
-    final tasks = context
+      (g) => g.id == goal.id,
+      orElse: () => goal,
+    );
+    final goalTasks = context
         .watch<TasksProvider>()
-        .upcoming
-        .where((t) => t.goalId == live.id)
+        .tasks
+        .where((task) => task.goalId == live.id)
         .toList();
+    final tasks = goalTasks.where((task) => !task.isCompleted).toList()
+      ..sort((a, b) => a.scheduleTime.compareTo(b.scheduleTime));
     final next = tasks.isEmpty ? null : tasks.first;
 
     return Scaffold(
@@ -77,8 +79,10 @@ class GoalDetailPage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFE0DCF5)),
                       ),
-                      child: Text(live.description,
-                          style: _t(14, FontWeight.w400, _muted, h: 1.5)),
+                      child: Text(
+                        live.description,
+                        style: _t(14, FontWeight.w400, _muted, h: 1.5),
+                      ),
                     ),
                   const SizedBox(height: 24),
                   Row(
@@ -104,7 +108,9 @@ class GoalDetailPage extends StatelessWidget {
                     sub: '15:42 • YouTube',
                   ),
                   const SizedBox(height: 20),
-                  _ProgressCard(goal: live),
+                  _ProgressCard(goal: live, tasks: goalTasks),
+                  const SizedBox(height: 16),
+                  _GenerateTasksButton(goal: live),
                 ],
               ),
             ),
@@ -118,22 +124,79 @@ class GoalDetailPage extends StatelessWidget {
                     backgroundColor: _green,
                     foregroundColor: _greenDeep,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) =>
-                          FocusPage(title: live.name, minutes: 60),
+                      builder: (_) => FocusPage(title: live.name, minutes: 60),
                     ),
                   ),
                   icon: const Icon(Icons.play_arrow),
-                  label: Text('Start Session',
-                      style: _t(17, FontWeight.w800, _greenDeep)),
+                  label: Text(
+                    'Start Session',
+                    style: _t(17, FontWeight.w800, _greenDeep),
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _GenerateTasksButton extends StatefulWidget {
+  const _GenerateTasksButton({required this.goal});
+
+  final Goal goal;
+
+  @override
+  State<_GenerateTasksButton> createState() => _GenerateTasksButtonState();
+}
+
+class _GenerateTasksButtonState extends State<_GenerateTasksButton> {
+  bool _isGenerating = false;
+
+  Future<void> _generate() async {
+    setState(() => _isGenerating = true);
+    final tasks = context.read<TasksProvider>();
+    final success = await tasks.generateForGoal(widget.goal);
+    if (!mounted) return;
+    setState(() => _isGenerating = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Generated 5 demo tasks with local multiple-choice quizzes.'
+              : tasks.error ?? 'Could not generate tasks for this goal.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: _green,
+        foregroundColor: _greenDeep,
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      onPressed: _isGenerating ? null : _generate,
+      icon: _isGenerating
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.auto_awesome),
+      label: Text(
+        _isGenerating ? 'Generating...' : 'Generate 5 demo tasks & quizzes',
+        style: _t(14, FontWeight.w700, _greenDeep),
       ),
     );
   }
@@ -152,7 +215,9 @@ class _Header extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: const BoxDecoration(
-                color: Color(0xFFE8E4F8), shape: BoxShape.circle),
+              color: Color(0xFFE8E4F8),
+              shape: BoxShape.circle,
+            ),
             child: const Icon(Icons.arrow_back, size: 20, color: _greenDeep),
           ),
         ),
@@ -168,8 +233,11 @@ class _Header extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.local_fire_department,
-                  size: 16, color: Color(0xFFF97316)),
+              const Icon(
+                Icons.local_fire_department,
+                size: 16,
+                color: Color(0xFFF97316),
+              ),
               const SizedBox(width: 4),
               Text('12', style: _t(13, FontWeight.w800, _greenDeep)),
             ],
@@ -188,11 +256,13 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-        child: Text(text, style: _t(11, FontWeight.w700, fg)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(text, style: _t(11, FontWeight.w700, fg)),
+  );
 }
 
 class _SessionMeta extends StatelessWidget {
@@ -217,16 +287,22 @@ class _SessionMeta extends StatelessWidget {
       spacing: 18,
       runSpacing: 6,
       children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.schedule, size: 16, color: _ink),
-          const SizedBox(width: 6),
-          Text(range, style: _t(13, FontWeight.w600, _ink)),
-        ]),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.timer_outlined, size: 16, color: _ink),
-          const SizedBox(width: 6),
-          Text('$minutes min session', style: _t(13, FontWeight.w600, _ink)),
-        ]),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.schedule, size: 16, color: _ink),
+            const SizedBox(width: 6),
+            Text(range, style: _t(13, FontWeight.w600, _ink)),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.timer_outlined, size: 16, color: _ink),
+            const SizedBox(width: 6),
+            Text('$minutes min session', style: _t(13, FontWeight.w600, _ink)),
+          ],
+        ),
       ],
     );
   }
@@ -254,7 +330,10 @@ class _Resource extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x12111827), blurRadius: 16, offset: Offset(0, 6)),
+            color: Color(0x12111827),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
       child: Row(
@@ -286,12 +365,17 @@ class _Resource extends StatelessWidget {
 }
 
 class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({required this.goal});
+  const _ProgressCard({required this.goal, required this.tasks});
   final Goal goal;
+  final List<Task> tasks;
 
   @override
   Widget build(BuildContext context) {
-    final pct = goal.progress.clamp(0, 100);
+    final completedCount = tasks.where((task) => task.isCompleted).length;
+    final totalCount = tasks.isEmpty ? goal.taskCount : tasks.length;
+    final pct = totalCount == 0
+        ? goal.progress.clamp(0, 100)
+        : (completedCount * 100 ~/ totalCount).clamp(0, 100);
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -307,7 +391,7 @@ class _ProgressCard extends StatelessWidget {
                 Text("Today's Progress", style: _t(20, FontWeight.w800, _ink)),
                 const SizedBox(height: 6),
                 Text(
-                  "You've completed ${goal.completedTaskCount}/${goal.taskCount} tasks.",
+                  "You've completed ${tasks.isEmpty ? goal.completedTaskCount : completedCount}/$totalCount tasks.",
                   style: _t(13, FontWeight.w400, _muted),
                 ),
               ],

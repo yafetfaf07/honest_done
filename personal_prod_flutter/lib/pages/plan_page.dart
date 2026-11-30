@@ -123,7 +123,7 @@ class _AddBlockSheet extends StatefulWidget {
 class _AddBlockSheetState extends State<_AddBlockSheet> {
   late TimeOfDay _startTime;
   int _duration = 30;
-  Color _blockColor = AppPalette.purple600;
+  Color _blockColor = AppPalette.green600;
 
   @override
   void initState() {
@@ -184,7 +184,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
                   Wrap(
                     spacing: AppSpacing.spaceMd,
                     children: [
-                      AppPalette.purple600,
+                      AppPalette.green600,
                       AppPalette.orange500,
                       AppPalette.green500,
                       AppPalette.cyan500,

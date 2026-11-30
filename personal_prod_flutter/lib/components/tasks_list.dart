@@ -16,12 +16,14 @@ class TaskTile extends StatelessWidget {
     required this.onToggle,
     this.pending = false,
     this.onDelete,
+    this.onQuestions,
   });
 
   final Task task;
   final ValueChanged<bool> onToggle;
   final bool pending;
   final VoidCallback? onDelete;
+  final VoidCallback? onQuestions;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +79,18 @@ class TaskTile extends StatelessWidget {
                       decorationColor: colors.textMuted,
                     ),
                   ),
+                  if (task.description.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.spaceXs),
+                    Text(
+                      task.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: done ? colors.textMuted : colors.textSecondary,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.spaceXs),
                   Text(
                     _timeLabel(task.scheduleTime),
@@ -86,6 +100,17 @@ class TaskTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.spaceSm),
+            if (onQuestions != null)
+              TextButton.icon(
+                onPressed: pending ? null : onQuestions,
+                icon: const Icon(Icons.quiz_outlined, size: 18),
+                label: const Text('Questions'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
             if (onDelete != null)
               IconButton(
                 onPressed: pending ? null : onDelete,
@@ -101,7 +126,9 @@ class TaskTile extends StatelessWidget {
 
 String _timeLabel(DateTime time) {
   final local = time.toLocal();
-  final hour = local.hour == 0 ? 12 : (local.hour > 12 ? local.hour - 12 : local.hour);
+  final hour = local.hour == 0
+      ? 12
+      : (local.hour > 12 ? local.hour - 12 : local.hour);
   final minute = local.minute.toString().padLeft(2, '0');
   final suffix = local.hour >= 12 ? 'PM' : 'AM';
   return '$hour:$minute $suffix';

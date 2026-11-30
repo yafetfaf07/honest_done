@@ -6,6 +6,7 @@ import 'package:personal_prod/components/state_views.dart';
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/components/tasks_list.dart';
 import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/pages/questions_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/load_state.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
@@ -29,10 +30,17 @@ class TasksPage extends StatelessWidget {
     }
   }
 
-  Future<void> _delete(BuildContext context, Task task) => deleteTask(context, task);
+  Future<void> _delete(BuildContext context, Task task) =>
+      deleteTask(context, task);
 
   Future<void> _toggle(BuildContext context, Task task, bool completed) =>
       toggleTask(context, task, completed);
+
+  void _openQuestions(BuildContext context, Task task) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => QuestionsPage(task: task)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +57,8 @@ class TasksPage extends StatelessWidget {
       ),
       body: AsyncViewBuilder(
         isLoading: provider.isInitialLoad,
-        isEmpty: provider.state == LoadState.ready &&
+        isEmpty:
+            provider.state == LoadState.ready &&
             upcoming.isEmpty &&
             completed.isEmpty,
         error: provider.error,
@@ -57,7 +66,8 @@ class TasksPage extends StatelessWidget {
         emptyChild: EmptyState(
           icon: Icons.task_alt,
           title: 'No tasks yet',
-          message: 'Break one of your goals down into tasks you can actually do.',
+          message:
+              'Break one of your goals down into tasks you can actually do.',
           actionLabel: 'Add a task',
           onAction: () => _openAdd(context),
         ),
@@ -82,6 +92,7 @@ class TasksPage extends StatelessWidget {
                     task: task,
                     pending: provider.isPending(task.id),
                     onToggle: (value) => _toggle(context, task, value),
+                    onQuestions: () => _openQuestions(context, task),
                     onDelete: () => _delete(context, task),
                   ),
               ],
@@ -94,6 +105,7 @@ class TasksPage extends StatelessWidget {
                     task: task,
                     pending: provider.isPending(task.id),
                     onToggle: (value) => _toggle(context, task, value),
+                    onQuestions: () => _openQuestions(context, task),
                     onDelete: () => _delete(context, task),
                   ),
               ],
@@ -128,10 +140,7 @@ class _SectionLabel extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ),
-          Text(
-            '$count',
-            style: TextStyle(color: colors.textMuted),
-          ),
+          Text('$count', style: TextStyle(color: colors.textMuted)),
         ],
       ),
     );

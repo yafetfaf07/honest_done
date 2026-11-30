@@ -13,11 +13,21 @@ type CreateTask struct {
 	CompleteTime time.Time `json:"complete_time"`
 }
 
+// GenerateTasksRequest is the payload for the bulk task-generation endpoint.
+// For now the tasks are fixed at 5 per call; later the LLM will produce them.
+type GenerateTasksRequest struct {
+	// Count is optional and defaults to the fixed batch size of 5.
+	Count int `json:"count"`
+	// StartDate is when the first task is scheduled. Defaults to tomorrow.
+	StartDate time.Time `json:"start_date"`
+}
+
 type GetTasks struct {
-	Id           string    `json:"id"`
-	Title        string    `json:"title"`
-	ScheduleTime time.Time `json:"schedule_time"`
-	CompleteTime time.Time `json:"complete_time"`
-	Status       string    `json:"status"`
-	GoalId       string    `json:"goal_id"`
+	Id           string     `json:"id"`
+	Title        string     `json:"title"`
+	ScheduleTime time.Time  `json:"schedule_time"`
+	CompleteTime time.Time  `json:"complete_time"`
+	EndDate      *time.Time `json:"end_date"`
+	Status       string     `json:"status"`
+	GoalId       string     `json:"goal_id"`
 }

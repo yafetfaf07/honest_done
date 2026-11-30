@@ -15,8 +15,8 @@ abstract final class AppTheme {
       brightness: brightness,
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppPalette.purple600,
-        brightness: Brightness.dark, // Force dark as primary
+        seedColor: AppPalette.green600,
+        brightness: brightness,
       ),
     );
 

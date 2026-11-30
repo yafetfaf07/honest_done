@@ -45,6 +45,31 @@ func (g *goalRepository) Create(ctx context.Context, goal *entities.Goal) (*enti
 	}, nil
 }
 
+// GetGoalById returns a single goal regardless of owner. Callers must
+// authorise access themselves (the task usecase compares the owner id).
+func (t *goalRepository) GetGoalById(ctx context.Context, goalId string) (*entities.Goal, error) {
+	uuidGoalId, err := uuid.Parse(goalId)
+	if err != nil {
+		return nil, err
+	}
+	var goal dbmodels.GoalDB
+	if err := t.db.WithContext(ctx).Where("id = ?", uuidGoalId).First(&goal).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, interfaces.ErrNotFound
+		}
+		return nil, err
+	}
+	return &entities.Goal{
+		ID:          goal.ID.String(),
+		Name:        goal.Name,
+		Description: goal.Description,
+		UserId:      goal.UserID.String(),
+		TargetDate:  goal.TargetDate,
+		Streak:      goal.Streak,
+		Progress:    goal.Progress,
+	}, nil
+}
+
 // GetUserIdByGoalId resolves the owning user for a goal, used to authorise
 // writes that address a goal by id.
 func (t *goalRepository) GetUserIdByGoalId(ctx context.Context, goalId string) (string, error) {

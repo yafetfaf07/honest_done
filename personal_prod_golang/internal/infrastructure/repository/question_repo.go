@@ -2,9 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/yafetfaf07/personal_prod.git/internal/domain/entities"
+	"github.com/yafetfaf07/personal_prod.git/internal/domain/interfaces"
 	dbmodels "github.com/yafetfaf07/personal_prod.git/internal/infrastructure/database/db_models"
 	"gorm.io/gorm"
 )
@@ -87,4 +89,97 @@ func mapOptions(options []dbmodels.QuestionOptionDB) []entities.QuestionOption {
 		})
 	}
 	return mapped
+}
+
+// CountByTaskId returns how many questions are attached to a task.
+func (q *questionRepository) CountByTaskId(ctx context.Context, taskId string) (int64, error) {
+	todoId, err := uuid.Parse(taskId)
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	if err := q.db.WithContext(ctx).
+		Model(&dbmodels.QuestionDB{}).
+		Where("todo_id = ?", todoId).
+		Count(&count).Error; err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// CountAnsweredByTaskId returns how many questions on a task have at least one
+// recorded answer in selected_question_options.
+func (q *questionRepository) CountAnsweredByTaskId(ctx context.Context, taskId string) (int64, error) {
+	todoId, err := uuid.Parse(taskId)
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	err = q.db.WithContext(ctx).
+		Model(&dbmodels.SelectedQuestionOptionDB{}).
+		Joins("JOIN question_dbs ON question_dbs.id = selected_question_options.question_id").
+		Where("question_dbs.todo_id = ?", todoId).
+		Count(&count).Error
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// RecordAnswer stores the user's chosen option for a question. Re-answering
+// replaces the previous choice so the answered count stays accurate.
+func (q *questionRepository) RecordAnswer(ctx context.Context, questionId string, optionId string) error {
+	qId, err := uuid.Parse(questionId)
+	if err != nil {
+		return err
+	}
+	oId, err := uuid.Parse(optionId)
+	if err != nil {
+		return err
+	}
+
+	return q.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The option must belong to the question it is being answered with.
+		var option dbmodels.QuestionOptionDB
+		if err := tx.Where("id = ? AND question_id = ?", oId, qId).
+			First(&option).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return interfaces.ErrOptionNotInQuestion
+			}
+			return err
+		}
+
+		// Replace any previous answer for this question.
+		if err := tx.Where("question_id = ?", qId).
+			Delete(&dbmodels.SelectedQuestionOptionDB{}).Error; err != nil {
+			return err
+		}
+
+		answer := dbmodels.SelectedQuestionOptionDB{
+			QuestionID: qId,
+			OptionID:   oId,
+		}
+		answer.ID = uuid.New()
+		return tx.Create(&answer).Error
+	})
+}
+
+// GetUserIdByQuestionId resolves the owning user through question -> task ->
+// goal -> user, so answers can be authorised.
+func (q *questionRepository) GetUserIdByQuestionId(ctx context.Context, questionId string) (string, error) {
+	var userId string
+	err := q.db.WithContext(ctx).
+		Model(&dbmodels.QuestionDB{}).
+		Select("goals.user_id").
+		Joins("JOIN todo_task_dbs ON todo_task_dbs.id = question_dbs.todo_id").
+		Joins("JOIN goals ON goals.id = todo_task_dbs.goal_id").
+		Where("question_dbs.id = ?", questionId).
+		Scan(&userId).Error
+	if err != nil {
+		return "", err
+	}
+	if userId == "" {
+		return "", interfaces.ErrNotFound
+	}
+	return userId, nil
 }

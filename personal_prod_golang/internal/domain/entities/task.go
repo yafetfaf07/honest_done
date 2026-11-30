@@ -7,6 +7,9 @@ type Task struct {
 	Title         string
 	ScheduleTime  time.Time
 	CompletedTime time.Time
-	Status        string
-	GoalID        string
+	// EndDate is the deadline for the task. For LLM-generated task batches it
+	// is auto-assigned and can never surpass the parent goal's target date.
+	EndDate time.Time
+	Status  string
+	GoalID  string
 }

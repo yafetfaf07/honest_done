@@ -16,12 +16,14 @@ import (
 )
 
 type TaskHandler struct {
-	taskService *usecase.TaskService
+	taskService   *usecase.TaskService
+	taskGenerator *usecase.TaskGenerator
 }
 
-func NewTaskHandler(service *usecase.TaskService) *TaskHandler {
+func NewTaskHandler(service *usecase.TaskService, generator *usecase.TaskGenerator) *TaskHandler {
 	return &TaskHandler{
-		taskService: service,
+		taskService:   service,
+		taskGenerator: generator,
 	}
 }
 
@@ -118,6 +120,8 @@ func (t *TaskHandler) setTaskStatusHandler(redis *redis.Client, completed bool) 
 			switch {
 			case errors.Is(err, usecase.ErrTaskForbidden):
 				c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+			case errors.Is(err, usecase.ErrQuizIncomplete):
+				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			case errors.Is(err, usecase.ErrTaskNotFound):
 				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			case errors.Is(err, usecase.ErrTaskIdEmpty), errors.Is(err, usecase.ErrUserIdEmpty):
@@ -171,5 +175,52 @@ func invalidateTaskCache(ctx context.Context, redis *redis.Client, userId string
 	}
 	if err := redis.Del(ctx, keys...).Err(); err != nil {
 		log.Printf("failed to invalidate task cache: %v", err)
+	}
+}
+
+// GenerateTasksHandler creates a batch of tasks for a goal. For now the batch
+// is fixed at 5 tasks with auto-assigned end dates; later the LLM will
+// generate the batch contents.
+func (t *TaskHandler) GenerateTasksHandler(redis *redis.Client) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		defer cancel()
+
+		userId := c.GetString("user_id")
+		goalId, err := uuid.Parse(c.Param("goal_id"))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "the params should be type of uuid"})
+			return
+		}
+
+		var request dtos.GenerateTasksRequest
+		if err := c.ShouldBindBodyWithJSON(&request); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		res, err := t.taskGenerator.GenerateTasks(ctx, &request, goalId.String(), userId)
+		if err != nil {
+			switch {
+			case errors.Is(err, usecase.ErrGoalForbidden):
+				c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+			case errors.Is(err, usecase.ErrGoalNotFound):
+				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			case errors.Is(err, usecase.ErrScheduleTimeConflict):
+				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			case errors.Is(err, usecase.ErrGoalTargetDateMissing),
+				errors.Is(err, usecase.ErrGoalTargetDatePassed),
+				errors.Is(err, usecase.ErrNoRoomForTasks),
+				errors.Is(err, usecase.ErrGoalIdEmpty),
+				errors.Is(err, usecase.ErrUserIdEmpty):
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			default:
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			}
+			return
+		}
+
+		invalidateTaskCache(ctx, redis, userId)
+		c.JSON(http.StatusCreated, res)
 	}
 }

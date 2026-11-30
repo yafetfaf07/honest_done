@@ -90,7 +90,8 @@ class FinchApp extends StatelessWidget {
         // are cheap to construct and hold no data until loaded.
         ChangeNotifierProvider(create: (_) => GoalsProvider(api: service)),
         ChangeNotifierProvider(
-          create: (_) => TasksProvider(api: service, notifications: notifications),
+          create: (_) =>
+              TasksProvider(api: service, notifications: notifications),
         ),
         // Surfaces a reminder pushed over the socket while the app is open.
         ChangeNotifierProvider(
@@ -100,9 +101,9 @@ class FinchApp extends StatelessWidget {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Forge',
-        theme: AppTheme.dark(),
+        theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
-        themeMode: ThemeMode.dark,
+        themeMode: ThemeMode.light,
         builder: (context, child) {
           // Keep the session gate above the theme's brightness: the splash
           // screen must follow the system theme in both modes.

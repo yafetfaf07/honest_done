@@ -46,18 +46,24 @@ func main() {
 
 	// Repo passed DB as DI
 	taskRepo := repository.NewTaskRepo(db)
-	taskUsecase := taskusecase.NewTaskService(taskRepo)
-	taskHandler := handlers.NewTaskHandler(taskUsecase)
+	questionRepo := repository.NewQuestionRepo(db)
+	taskUsecase := taskusecase.NewTaskService(taskRepo, questionRepo)
+	// The generator needs the goal repo to clamp task end dates to the goal's
+	// target date and question repo to seed mock quizzes until LLM integration.
+	goalRepo := repository.NewGoalRepo(db)
+	taskGenerator := taskusecase.NewTaskGenerator(taskRepo, goalRepo, questionRepo)
+	taskHandler := handlers.NewTaskHandler(taskUsecase, taskGenerator)
 
 	// Repo passed DB as DI
-	goalRepo := repository.NewGoalRepo(db)
 	goalUsecase := goalusecase.NewGoalService(goalRepo)
 	goalHandler := handlers.NewGoalHandler(goalUsecase)
 
 	// Repo passed DB as DI
-	questionRepo := repository.NewQuestionRepo(db)
 	questionUsecase := questionusecase.NewQuestionService(questionRepo)
-	questionHandler := handlers.NewQuestionHandler(questionUsecase)
+	// Answering questions is the task completion gate: once every question on
+	// a task is answered, the task flips to completed.
+	answerUsecase := questionusecase.NewAnswerService(questionRepo, taskRepo)
+	questionHandler := handlers.NewQuestionHandler(questionUsecase, answerUsecase)
 
 	// Initialize connection manager for WebSocket
 	connManager := handlers.NewConnectionManager()

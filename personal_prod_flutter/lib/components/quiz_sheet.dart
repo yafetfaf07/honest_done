@@ -9,9 +9,21 @@ import 'package:personal_prod/theme/spacing.dart';
 /// `GET /api/v1/question/getQuestion/:taskId` returns the quiz for a task, which
 /// was previously unreachable from the UI.
 class QuizSheet extends StatefulWidget {
-  const QuizSheet({super.key, required this.questions});
+  const QuizSheet({
+    super.key,
+    required this.taskId,
+    required this.questions,
+    required this.onSubmit,
+  });
 
+  final String taskId;
   final List<Question> questions;
+  final Future<bool> Function(
+    String taskId,
+    List<Question> questions,
+    Map<String, String> answers,
+  )
+  onSubmit;
 
   @override
   State<QuizSheet> createState() => _QuizSheetState();
@@ -20,16 +32,26 @@ class QuizSheet extends StatefulWidget {
 class _QuizSheetState extends State<QuizSheet> {
   /// Chosen option id per question, keyed by question id.
   final Map<String, String> _answers = <String, String>{};
-  bool _revealed = false;
+  bool _submitting = false;
+  bool _submitted = false;
+  String? _error;
 
-  int get _correctCount {
-    var correct = 0;
-    for (final question in widget.questions) {
-      final picked = _answers[question.id];
-      if (picked == null) continue;
-      if (question.options.any((o) => o.id == picked && o.isCorrect)) correct++;
-    }
-    return correct;
+  Future<void> _submit() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final success = await widget.onSubmit(
+      widget.taskId,
+      widget.questions,
+      Map<String, String>.unmodifiable(_answers),
+    );
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _submitted = success;
+      if (!success) _error = 'Could not save your answers. Please try again.';
+    });
   }
 
   @override
@@ -49,7 +71,7 @@ class _QuizSheetState extends State<QuizSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Quick check',
+                      _submitted ? 'Task completed' : 'Quick check',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -69,32 +91,46 @@ class _QuizSheetState extends State<QuizSheet> {
                 _QuestionCard(
                   question: question,
                   selected: _answers[question.id],
-                  revealed: _revealed,
+                  enabled: !_submitting && !_submitted,
                   onSelect: (optionId) => setState(() {
                     _answers[question.id] = optionId;
                   }),
                 ),
               const SizedBox(height: AppSpacing.spaceLg),
-              if (_revealed)
+              if (_submitted)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
                   child: Text(
-                    '$_correctCount of ${widget.questions.length} correct.',
+                    'Your answers were saved. This task is now complete.',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
+                      color: colors.successText,
                     ),
                   ),
                 ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: colors.dangerText),
+                  ),
+                ),
               FilledButton(
-                onPressed: () {
-                  if (!_revealed) {
-                    setState(() => _revealed = true);
-                    return;
-                  }
-                  Navigator.of(context).pop();
-                },
-                child: Text(_revealed ? 'Done' : 'Check answers'),
+                onPressed: _submitting
+                    ? null
+                    : _submitted
+                    ? () => Navigator.of(context).pop(true)
+                    : _answers.length == widget.questions.length
+                    ? _submit
+                    : null,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(_submitted ? 'Done' : 'Submit answers'),
               ),
             ],
           ),
@@ -108,13 +144,13 @@ class _QuestionCard extends StatelessWidget {
   const _QuestionCard({
     required this.question,
     required this.selected,
-    required this.revealed,
+    required this.enabled,
     required this.onSelect,
   });
 
   final Question question;
   final String? selected;
-  final bool revealed;
+  final bool enabled;
   final ValueChanged<String> onSelect;
 
   @override
@@ -138,8 +174,7 @@ class _QuestionCard extends StatelessWidget {
             _OptionRow(
               option: option,
               selected: option.id == selected,
-              revealed: revealed,
-              onTap: revealed ? null : () => onSelect(option.id),
+              onTap: enabled ? () => onSelect(option.id) : null,
             ),
         ],
       ),
@@ -151,40 +186,20 @@ class _OptionRow extends StatelessWidget {
   const _OptionRow({
     required this.option,
     required this.selected,
-    required this.revealed,
     required this.onTap,
   });
 
   final QuestionOption option;
   final bool selected;
-  final bool revealed;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    // Before revealing, the server's is_correct flag must not leak through the
-    // styling, or the answer becomes visible just by looking at the list.
-    final bool isRight;
-    final bool isWrong;
-    if (revealed) {
-      isRight = option.isCorrect;
-      isWrong = selected && !option.isCorrect;
-    } else {
-      isRight = false;
-      isWrong = false;
-    }
-
     final Color background;
     final Color border;
-    if (isRight) {
-      background = colors.successSubtle;
-      border = colors.successSolid;
-    } else if (isWrong) {
-      background = colors.dangerSubtle;
-      border = colors.dangerSolid;
-    } else if (selected) {
+    if (selected) {
       background = colors.accentSubtle;
       border = colors.accentSolid;
     } else {
@@ -210,19 +225,11 @@ class _OptionRow extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                revealed && isRight
-                    ? Icons.check_circle
-                    : revealed && isWrong
-                    ? Icons.cancel
-                    : selected
+                selected
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
                 size: 20,
-                color: isRight
-                    ? colors.successText
-                    : isWrong
-                    ? colors.dangerText
-                    : colors.textMuted,
+                color: selected ? colors.accentSolid : colors.textMuted,
               ),
               const SizedBox(width: AppSpacing.spaceMd),
               Expanded(

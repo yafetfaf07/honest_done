@@ -43,7 +43,9 @@ class ApiClient {
     Map<String, String>? query,
   }) async {
     final headers = await _headers();
-    final response = await _send(() => _http.get(_uri(path, query), headers: headers));
+    final response = await _send(
+      () => _http.get(_uri(path, query), headers: headers),
+    );
     return _decodeMap(response);
   }
 
@@ -52,7 +54,9 @@ class ApiClient {
     Map<String, String>? query,
   }) async {
     final headers = await _headers();
-    final response = await _send(() => _http.get(_uri(path, query), headers: headers));
+    final response = await _send(
+      () => _http.get(_uri(path, query), headers: headers),
+    );
     return _decodeList(response);
   }
 
@@ -105,7 +109,9 @@ class ApiClient {
 
   Future<Map<String, dynamic>> patch(String path) async {
     final headers = await _headers();
-    final response = await _send(() => _http.patch(_uri(path), headers: headers));
+    final response = await _send(
+      () => _http.patch(_uri(path), headers: headers),
+    );
     return _decodeMap(response);
   }
 
@@ -115,9 +121,9 @@ class ApiClient {
   }
 
   Uri _uri(String path, [Map<String, String>? query]) {
-    return Uri.parse('$baseUrl$path').replace(
-      queryParameters: (query == null || query.isEmpty) ? null : query,
-    );
+    return Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: (query == null || query.isEmpty) ? null : query);
   }
 
   Future<Map<String, String>> _headers({bool json = false}) async {
@@ -233,11 +239,7 @@ String errorMessageFrom(http.Response response) {
   try {
     final decoded = jsonDecode(response.body);
     if (decoded is Map) {
-      for (final key in const [
-        'error',
-        'Unknown error happened',
-        'message',
-      ]) {
+      for (final key in const ['error', 'Unknown error happened', 'message']) {
         final value = decoded[key];
         if (value is String && value.trim().isNotEmpty) return value;
       }

@@ -8,10 +8,11 @@ import (
 )
 
 var (
-	ErrTaskIdEmpty   = errors.New("task id shouldn't be empty")
-	ErrTaskNotFound  = errors.New("task not found")
-	ErrTaskForbidden = errors.New("task does not belong to this user")
-	ErrInvalidStatus = errors.New(`status must be "` + dtos.TaskStatusPending + `" or "` + dtos.TaskStatusCompleted + `"`)
+	ErrTaskIdEmpty    = errors.New("task id shouldn't be empty")
+	ErrTaskNotFound   = errors.New("task not found")
+	ErrTaskForbidden  = errors.New("task does not belong to this user")
+	ErrInvalidStatus  = errors.New(`status must be "` + dtos.TaskStatusPending + `" or "` + dtos.TaskStatusCompleted + `"`)
+	ErrQuizIncomplete = errors.New("answer every question before completing this task")
 )
 
 // SetTaskCompleted marks a task done or reopens it. This is what the checkbox
@@ -31,6 +32,21 @@ func (t *TaskService) SetTaskCompleted(ctx context.Context, taskId string, userI
 	}
 	if ownerId != userId {
 		return nil, ErrTaskForbidden
+	}
+	if completed {
+		total, err := t.questionRep.CountByTaskId(ctx, taskId)
+		if err != nil {
+			return nil, err
+		}
+		if total > 0 {
+			answered, err := t.questionRep.CountAnsweredByTaskId(ctx, taskId)
+			if err != nil {
+				return nil, err
+			}
+			if answered < total {
+				return nil, ErrQuizIncomplete
+			}
+		}
 	}
 
 	status := dtos.TaskStatusPending

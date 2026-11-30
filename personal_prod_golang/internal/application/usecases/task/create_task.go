@@ -10,7 +10,8 @@ import (
 )
 
 type TaskService struct {
-	taskRep interfaces.ITaskRepo
+	taskRep     interfaces.ITaskRepo
+	questionRep interfaces.IQuestionRepo
 }
 
 var (
@@ -21,9 +22,10 @@ var (
 	ErrGoalNotFound         = errors.New("goal not found")
 )
 
-func NewTaskService(repo interfaces.ITaskRepo) *TaskService {
+func NewTaskService(repo interfaces.ITaskRepo, questionRepo interfaces.IQuestionRepo) *TaskService {
 	return &TaskService{
-		taskRep: repo,
+		taskRep:     repo,
+		questionRep: questionRepo,
 	}
 }
 

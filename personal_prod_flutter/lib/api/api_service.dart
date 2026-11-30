@@ -68,8 +68,7 @@ class ApiService {
       );
       final newAccess = response['access_token'] as String?;
       if (newAccess == null) return false;
-      final newRefresh =
-          response['refresh_token'] as String? ?? refreshToken;
+      final newRefresh = response['refresh_token'] as String? ?? refreshToken;
       await tokens.saveSession(
         accessToken: newAccess,
         refreshToken: newRefresh,
@@ -88,15 +87,11 @@ class ApiService {
   ) async {
     final accessToken = body['access_token'] as String?;
     if (accessToken == null) {
-      throw ApiException(
-        message: 'The server did not return a session token.',
-      );
+      throw ApiException(message: 'The server did not return a session token.');
     }
     final refreshToken = TokenStore.refreshTokenFromHeaders(headers);
     if (refreshToken == null) {
-      throw ApiException(
-        message: 'The server did not return a refresh token.',
-      );
+      throw ApiException(message: 'The server did not return a refresh token.');
     }
     await tokens.saveSession(
       accessToken: accessToken,
@@ -175,5 +170,19 @@ class ApiService {
         .whereType<Map<String, dynamic>>()
         .map(Question.fromJson)
         .toList(growable: false);
+  }
+
+  /// Records a selected multiple-choice option and returns whether the backend
+  /// completed the task after this answer.
+  Future<bool> answerQuestion({
+    required String taskId,
+    required String questionId,
+    required String optionId,
+  }) async {
+    final response = await client.post(
+      '$_questionBase/answer/$taskId/$questionId',
+      body: {'option_id': optionId},
+    );
+    return response['task_completed'] as bool? ?? false;
   }
 }

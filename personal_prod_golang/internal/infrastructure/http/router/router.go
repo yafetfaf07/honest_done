@@ -39,6 +39,9 @@ func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHa
 	taskApi := r.Group("/api/v1/task")
 	{
 		taskApi.POST("/create/:goal_id", authMiddleware, taskHandler.AddTaskHandler(redisClient))
+		// Bulk generation: creates a fixed batch of 5 tasks with end dates
+		// clamped to the goal's target date. Later the LLM fills the batch.
+		taskApi.POST("/generate/:goal_id", authMiddleware, taskHandler.GenerateTasksHandler(redisClient))
 		taskApi.GET("/getTask", authMiddleware, middleware.RedisCacheMiddleWare(redisClient, 5*time.Minute), taskHandler.GetTaskByUserIdHandler())
 		taskApi.PATCH("/:id/complete", authMiddleware, taskHandler.CompleteTaskHandler(redisClient))
 		taskApi.PATCH("/:id/uncomplete", authMiddleware, taskHandler.UncompleteTaskHandler(redisClient))
@@ -56,6 +59,9 @@ func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHa
 	{
 		questionApi.POST("/create/:id", authMiddleware, questionHandler.AddQuestion(redisClient))
 		questionApi.GET("/getQuestion/:id", authMiddleware, middleware.RedisCacheMiddleWare(redisClient, 5*time.Minute), questionHandler.GetQuestionsByTodoId())
+		// Answering a question records the choice; when all questions on the
+		// task are answered, the task is auto-marked complete.
+		questionApi.POST("/answer/:task_id/:id", authMiddleware, questionHandler.AnswerQuestionHandler(redisClient))
 	}
 
 	return r

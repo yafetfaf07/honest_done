@@ -11,47 +11,71 @@ import 'package:personal_prod/state/tasks_provider.dart';
 ///
 /// Shared by the dashboard and the tasks page so both refresh goals the same way
 /// and both offer the task's quiz.
-Future<void> toggleTask(
-  BuildContext context,
-  Task task,
-  bool completed,
-) async {
+Future<void> toggleTask(BuildContext context, Task task, bool completed) async {
   final tasks = context.read<TasksProvider>();
-  final ok = await tasks.setCompleted(task, completed);
-  if (!context.mounted) return;
-
-  if (!ok) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tasks.error ?? 'Could not update that task.')),
-    );
+  if (!completed) {
+    final ok = await tasks.setCompleted(task, false);
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tasks.error ?? 'Could not update that task.')),
+      );
+      return;
+    }
+    await context.read<GoalsProvider>().refresh();
     return;
   }
 
-  // Completion is what the server derives goal progress from.
-  await context.read<GoalsProvider>().refresh();
-
-  // Only completed tasks are worth quizzing on.
-  if (!completed || !context.mounted) return;
-
   final questions = await _questionsFor(context, task.id);
   if (!context.mounted) return;
-  if (questions == null || questions.isEmpty) return;
+  if (questions == null) return;
 
-  await showModalBottomSheet<void>(
+  // Existing manually-created tasks may predate quizzes. Keep those completable;
+  // generated tasks always have questions and must pass through the quiz.
+  if (questions.isEmpty) {
+    final ok = await tasks.setCompleted(task, true);
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tasks.error ?? 'Could not update that task.')),
+      );
+      return;
+    }
+    await context.read<GoalsProvider>().refresh();
+    return;
+  }
+
+  final completedByQuiz = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => QuizSheet(questions: questions),
+    builder: (_) => QuizSheet(
+      taskId: task.id,
+      questions: questions,
+      onSubmit: tasks.submitQuizAnswers,
+    ),
   );
+  if (completedByQuiz == true && context.mounted) {
+    await context.read<GoalsProvider>().refresh();
+  }
 }
 
 /// Returns the task's questions, or null if the lookup failed.
 ///
 /// A missing quiz is not an error worth interrupting the user for, so network
 /// problems are swallowed here rather than surfaced as a failure on completion.
-Future<List<Question>?> _questionsFor(BuildContext context, String taskId) async {
+Future<List<Question>?> _questionsFor(
+  BuildContext context,
+  String taskId,
+) async {
   try {
     return await context.read<TasksProvider>().questionsFor(taskId);
-  } on ApiException {
+  } on ApiException catch (error) {
+    if (error.statusCode == 404) return const <Question>[];
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    }
     return null;
   }
 }

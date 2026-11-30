@@ -14,10 +14,13 @@ type TodoTaskDB struct {
 	Title         string    `gorm:"not null"`
 	ScheduleTime  time.Time `gorm:"not null; index:idx_goal_schedule,unique,priority:2,where:deleted_at IS NULL"`
 	CompletedTime time.Time
-	GoalID        uuid.UUID `gorm:"not null;index:idx_goal_schedule,unique,priority:1,where:deleted_at IS NULL"`
-	Goal          GoalDB    `gorm:"foreignKey:GoalID"`
+	// EndDate is the task deadline. Nullable: tasks created before this field
+	// existed have no end date.
+	EndDate *time.Time
+	GoalID  uuid.UUID `gorm:"not null;index:idx_goal_schedule,unique,priority:1,where:deleted_at IS NULL"`
+	Goal    GoalDB    `gorm:"foreignKey:GoalID"`
 	// UserId   uuid.UUID `gorm:"not null"`
-	Status      string `gorm:"not null;default:'pending'"`
+	Status string `gorm:"not null;default:'pending'"`
 	GormModel
 }
 
@@ -29,6 +32,10 @@ func (t *TodoTaskDB) BeforeSave(tx *gorm.DB) error {
 	if !t.CompletedTime.IsZero() {
 		t.CompletedTime = t.CompletedTime.In(utc3Location)
 	}
+	if t.EndDate != nil && !t.EndDate.IsZero() {
+		end := t.EndDate.In(utc3Location)
+		t.EndDate = &end
+	}
 	return nil
 }
 
@@ -39,6 +46,10 @@ func (t *TodoTaskDB) AfterFind(tx *gorm.DB) error {
 	}
 	if !t.CompletedTime.IsZero() {
 		t.CompletedTime = t.CompletedTime.In(utc3Location)
+	}
+	if t.EndDate != nil && !t.EndDate.IsZero() {
+		end := t.EndDate.In(utc3Location)
+		t.EndDate = &end
 	}
 	return nil
 }

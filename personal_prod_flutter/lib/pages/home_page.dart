@@ -1,5 +1,6 @@
 import 'package:animated_bottom_navigation_bar/animated_bottom_navigation_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/add_task_sheet.dart';
@@ -11,10 +12,8 @@ import 'package:personal_prod/components/tasks_list.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/dashboard_page.dart';
 import 'package:personal_prod/pages/focus_page.dart';
-import 'package:personal_prod/pages/plan_page.dart';
+import 'package:personal_prod/pages/goals_page.dart';
 import 'package:personal_prod/pages/profile_page.dart';
-import 'package:personal_prod/pages/ranks_page.dart';
-import 'package:personal_prod/pages/rooms_page.dart';
 import 'package:personal_prod/pages/stats_page.dart';
 import 'package:personal_prod/pages/tasks_page.dart';
 import 'package:personal_prod/state/auth_provider.dart';
@@ -33,19 +32,17 @@ class HomePage extends StatefulWidget {
 
 final List<IconData> _navIcons = [
   Icons.home,
+  Icons.flag_outlined,
   Icons.timer_sharp,
-  Icons.calendar_today,
   Icons.bar_chart,
-  // Icons.emoji_events,
   Icons.person_outline,
 ];
 
 final List<String> _navLabels = [
   'Home',
+  'Goals',
   'Focus',
-  'Plan',
-  'Stats',
-  'Ranks',
+  'Insights',
   'Profile',
 ];
 
@@ -53,17 +50,22 @@ class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
   late final List<Widget> _pages = [
-    DashboardPage(onOpenFocus: () => setState(() => _selectedIndex = 1)),
+    DashboardPage(onOpenFocus: () => setState(() => _selectedIndex = 2)),
+    const GoalsPage(),
     const FocusPage(),
-    const PlanPage(),
     const StatsPage(),
-    const RanksPage(),
     const ProfilePage(),
   ];
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+
+    // Match the dashboard's light white/green palette instead of the app's
+    // purple accent theme.
+    const navActive = Color(0xFF16A34A); // _D.green from dashboard_page
+    const navInactive = Color(0xFF94A3B8); // _D.faint from dashboard_page
+    const navBackground = Colors.white;
 
     return Scaffold(
       bottomNavigationBar: AnimatedBottomNavigationBar.builder(
@@ -75,15 +77,15 @@ class _HomePageState extends State<HomePage> {
             children: [
               Icon(
                 _navIcons[index],
-                color: isActive ? colors.accentSolid : colors.textMuted,
+                color: isActive ? navActive : navInactive,
                 size: 24,
               ),
               const SizedBox(height: 2),
               Text(
                 _navLabels[index],
-                style: TextStyle(
+                style: GoogleFonts.outfit(
                   fontSize: 10,
-                  color: isActive ? colors.accentSolid : colors.textMuted,
+                  color: isActive ? navActive : navInactive,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
@@ -96,7 +98,7 @@ class _HomePageState extends State<HomePage> {
         leftCornerRadius: 0,
         rightCornerRadius: 0,
         elevation: 10,
-        backgroundColor: colors.bgSurface,
+        backgroundColor: navBackground,
         onTap: (int index) {
           setState(() => _selectedIndex = index);
         },
