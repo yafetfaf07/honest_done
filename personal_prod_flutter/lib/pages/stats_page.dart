@@ -4,25 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/goals_page.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/load_state.dart';
 
-const _bg = Color(0xFFF6F8FC);
-const _cardBorder = Color(0xFFE6EAF2);
-const _ink = Color(0xFF0F172A);
-const _muted = Color(0xFF64748B);
-const _green = Color(0xFF22C55E);
-const _greenDeep = Color(0xFF15803D);
-const _barTrack = Color(0xFFE3E8F8);
-const _blue = Color(0xFF2563EB);
-const _blueLight = Color(0xFF3B82F6);
-const _peachBg = Color(0xFFFDE0CE);
-const _peachBorder = Color(0xFFF6C7AA);
-const _peachIcon = Color(0xFFFB923C);
-const _peachText = Color(0xFF6E3410);
-const _brown = Color(0xFF9A3412);
+const _bg = HonestDonePalette.bg;
+const _cardBorder = HonestDonePalette.border;
+const _ink = HonestDonePalette.black;
+const _muted = HonestDonePalette.muted;
+const _green = HonestDonePalette.amber;
+const _greenDeep = HonestDonePalette.amberDeep;
+const _barTrack = HonestDonePalette.track;
+const _blue = HonestDonePalette.black;
+const _blueLight = HonestDonePalette.charcoal;
+const _peachBg = HonestDonePalette.amberSoft;
+const _peachBorder = HonestDonePalette.amberBorder;
+const _peachIcon = HonestDonePalette.amber;
+const _peachText = HonestDonePalette.black;
+const _brown = HonestDonePalette.amberDeep;
 
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
     GoogleFonts.plusJakartaSans(
@@ -197,41 +198,9 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return const Row(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-            ),
-          ),
-          child: const Icon(Icons.desktop_windows_rounded,
-              size: 16, color: Color(0xFF99F6E4)),
-        ),
-        const SizedBox(width: 10),
-        Text('FocusForge', style: _t(19, FontWeight.w800, _greenDeep)),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8ECFA),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.local_fire_department,
-                  size: 15, color: Color(0xFFEA580C)),
-              const SizedBox(width: 4),
-              Text('$streak', style: _t(13, FontWeight.w800, _ink)),
-            ],
-          ),
-        ),
+        HonestDoneBrand(),
       ],
     );
   }

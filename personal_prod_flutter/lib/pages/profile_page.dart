@@ -74,7 +74,9 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.spaceMd),
               Text(
-                user?.name ?? 'Signed in',
+                (user?.displayName.isNotEmpty ?? false)
+                    ? user!.displayName
+                    : 'Signed in',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
@@ -82,14 +84,6 @@ class ProfilePage extends StatelessWidget {
                   color: colors.textPrimary,
                 ),
               ),
-              if (user?.email != null) ...[
-                const SizedBox(height: AppSpacing.spaceXs),
-                Text(
-                  user!.email,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: colors.textSecondary),
-                ),
-              ],
               const SizedBox(height: AppSpacing.space2xl),
               if (auth.error != null)
                 Padding(
@@ -109,9 +103,11 @@ class ProfilePage extends StatelessWidget {
                 child: Column(
                   children: [
                     _Row(
-                      icon: Icons.alternate_email,
-                      label: 'Email',
-                      value: user?.email ?? 'Not loaded',
+                      icon: Icons.person_outline_rounded,
+                      label: 'Name',
+                      value: (user?.displayName.isNotEmpty ?? false)
+                          ? user!.displayName
+                          : 'Not loaded',
                     ),
                     Divider(height: 1, color: colors.borderSeparator),
                     _Row(

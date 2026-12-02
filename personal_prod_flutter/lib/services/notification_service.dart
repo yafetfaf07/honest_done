@@ -35,6 +35,8 @@ class NotificationService {
   bool _initialised = false;
   bool _permissionGranted = false;
   bool _exactAlarmsGranted = false;
+  bool _permissionsRequested = false;
+  Future<void>? _initFuture;
 
   bool get permissionGranted => _permissionGranted;
 
@@ -45,13 +47,17 @@ class NotificationService {
   /// than cached.
   bool get exactAlarmsGranted => _exactAlarmsGranted;
 
-  /// Prepares the plugin and the timezone database.
+  /// Prepares the plugin and the timezone database without showing any system
+  /// permission dialogs or Settings screens.
   ///
   /// Safe to call more than once. Failures are contained so a plugin problem
   /// degrades the app to having no reminders instead of blocking startup.
-  Future<void> init() async {
-    if (_initialised) return;
+  Future<void> init() {
+    if (_initialised) return Future.value();
+    return _initFuture ??= _runInit();
+  }
 
+  Future<void> _runInit() async {
     try {
       tzdata.initializeTimeZones();
       await _applyDeviceTimezone();
@@ -68,11 +74,52 @@ class NotificationService {
 
       await android?.createNotificationChannel(_remindersChannel);
 
-      _permissionGranted = await _requestNotificationPermission(android);
-      _exactAlarmsGranted = await _ensureExactAlarmPermission(android);
+      _permissionGranted = await _checkNotificationPermission(android);
+      _exactAlarmsGranted = await _checkExactAlarmPermission(android);
       _initialised = true;
     } catch (error, stack) {
       debugPrint('NotificationService.init failed: $error\n$stack');
+    } finally {
+      _initFuture = null;
+    }
+  }
+
+  /// Requests notification and exact-alarm permissions once the UI is visible
+  /// and the user is signed in.
+  Future<void> requestPermissions() async {
+    await init();
+    if (!_initialised || _permissionsRequested) return;
+    _permissionsRequested = true;
+
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+
+    _permissionGranted = await _requestNotificationPermission(android);
+    _exactAlarmsGranted = await _ensureExactAlarmPermission(android);
+  }
+
+  Future<bool> _checkNotificationPermission(
+    AndroidFlutterLocalNotificationsPlugin? android,
+  ) async {
+    if (android == null) return false;
+    try {
+      return await android.areNotificationsEnabled() == true;
+    } catch (error) {
+      debugPrint('Notification permission check failed: $error');
+      return false;
+    }
+  }
+
+  Future<bool> _checkExactAlarmPermission(
+    AndroidFlutterLocalNotificationsPlugin? android,
+  ) async {
+    if (android == null) return false;
+    try {
+      return await android.canScheduleExactNotifications() == true;
+    } catch (error) {
+      debugPrint('Exact alarm permission check failed: $error');
+      return false;
     }
   }
 
@@ -136,6 +183,7 @@ class NotificationService {
   /// task replaces its pending alarm instead of adding a second one. That makes
   /// the resync in [syncAll] idempotent, and safe to run on every launch.
   Future<void> scheduleFor(Task task) async {
+    if (!_initialised && _initFuture != null) await _initFuture;
     if (!_initialised || !_permissionGranted) return;
     if (task.isCompleted) return;
 
@@ -185,6 +233,7 @@ class NotificationService {
   /// the permission is withdrawn. Stale alarms for tasks that no longer exist
   /// or have already passed are cancelled first so they cannot fire late.
   Future<void> syncAll(List<Task> tasks) async {
+    if (!_initialised && _initFuture != null) await _initFuture;
     if (!_initialised) return;
 
     final live = <int, Task>{};

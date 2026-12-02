@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/state_views.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/add_goal_sheet.dart';
@@ -12,16 +13,16 @@ import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
-const _bg = Color(0xFFF7F5FF);
-const _ink = Color(0xFF111827);
-const _muted = Color(0xFF4B5563);
-const _faint = Color(0xFF6B7280);
-const _green = Color(0xFF22C55E);
-const _greenDeep = Color(0xFF166534);
-const _greenSoft = Color(0xFFDCFCE7);
-const _blue = Color(0xFF3B82F6);
-const _blueSoft = Color(0xFFDBEAFE);
-const _track = Color(0xFFE5E7EB);
+const _bg = HonestDonePalette.bg;
+const _ink = HonestDonePalette.black;
+const _muted = HonestDonePalette.muted;
+const _faint = HonestDonePalette.faint;
+const _green = HonestDonePalette.amber;
+const _greenDeep = HonestDonePalette.amberDeep;
+const _greenSoft = HonestDonePalette.amberSoft;
+const _blue = HonestDonePalette.black;
+const _blueSoft = HonestDonePalette.surfaceMuted;
+const _track = HonestDonePalette.track;
 
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
     GoogleFonts.plusJakartaSans(
@@ -88,7 +89,7 @@ class GoalsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final goals = context.watch<GoalsProvider>();
     final tasks = context.watch<TasksProvider>().tasks;
-    final name = (context.watch<AuthProvider>().user?.name ?? '')
+    final name = (context.watch<AuthProvider>().user?.displayName ?? '')
         .trim()
         .split(RegExp(r'\s+'))
         .first;
@@ -98,13 +99,6 @@ class GoalsPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: _bg,
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: _green,
-        foregroundColor: _greenDeep,
-        shape: const CircleBorder(),
-        onPressed: () => _openAdd(context),
-        child: const Icon(Icons.add, size: 28),
-      ),
       body: SafeArea(
         bottom: false,
         child: AsyncViewBuilder(
@@ -205,30 +199,7 @@ class _Header extends StatelessWidget {
               child: const Icon(Icons.arrow_back, color: _ink),
             ),
           ),
-        const CircleAvatar(
-          radius: 16,
-          backgroundColor: _greenSoft,
-          child: Icon(Icons.person, size: 18, color: _greenDeep),
-        ),
-        const SizedBox(width: 10),
-        Text('FocusForge', style: _t(20, FontWeight.w800, _greenDeep)),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8E4F8),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.local_fire_department,
-                  size: 16, color: Color(0xFFF97316)),
-              const SizedBox(width: 4),
-              Text('12', style: _t(13, FontWeight.w800, _ink)),
-            ],
-          ),
-        ),
+        const HonestDoneBrand(),
       ],
     );
   }
@@ -248,27 +219,26 @@ class _GoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final green = index.isEven;
-    final solid = green ? _green : _blue;
-    final soft = green ? _greenSoft : _blueSoft;
-    final chipText = green ? _greenDeep : const Color(0xFF1E40AF);
-    final icon = green ? Icons.code : Icons.terminal;
+    final isComplete = goal.progress >= 100;
+    final progressValue = (goal.progress / 100).clamp(0.0, 1.0);
 
-    return GestureDetector(
+    return PressScale(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => GoalDetailPage(goal: goal)),
       ),
       onLongPress: onLongPress,
+      pressedScale: 0.98,
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          color: HonestDonePalette.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: HonestDonePalette.border),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x14111827),
-              blurRadius: 20,
-              offset: Offset(0, 8),
+              color: Color(0x0A111111),
+              blurRadius: 12,
+              offset: Offset(0, 4),
             ),
           ],
         ),
@@ -276,63 +246,119 @@ class _GoalCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: soft.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(14),
+                    color: isComplete
+                        ? HonestDonePalette.amber
+                        : HonestDonePalette.black,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, color: chipText),
+                  child: Icon(
+                    isComplete
+                        ? Icons.check_rounded
+                        : Icons.flag_rounded,
+                    size: 18,
+                    color: isComplete
+                        ? HonestDonePalette.black
+                        : HonestDonePalette.amber,
+                  ),
                 ),
-                const Spacer(),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: soft,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text('${goal.progress}%',
-                          style: _t(11, FontWeight.w800, chipText)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    goal.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _t(17, FontWeight.w800, _ink),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isComplete
+                        ? HonestDonePalette.black
+                        : HonestDonePalette.amberSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${goal.progress}%',
+                    style: _t(
+                      12,
+                      FontWeight.w800,
+                      isComplete
+                          ? HonestDonePalette.amber
+                          : HonestDonePalette.amberDeep,
                     ),
-                    const SizedBox(height: 6),
-                    Text(_date(goal.targetDate),
-                        style: _t(11, FontWeight.w600, _faint)),
-                  ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Text(goal.name, style: _t(22, FontWeight.w800, _ink)),
             if (goal.description.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(goal.description,
-                  style: _t(14, FontWeight.w400, _muted, h: 1.45)),
+              const SizedBox(height: 10),
+              Text(
+                goal.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _t(13, FontWeight.w400, _muted, h: 1.45),
+              ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
-                value: (goal.progress / 100).clamp(0.0, 1.0),
-                minHeight: 8,
+                value: progressValue,
+                minHeight: 6,
                 backgroundColor: _track,
-                valueColor: AlwaysStoppedAnimation(solid),
+                valueColor: AlwaysStoppedAnimation(
+                  isComplete ? HonestDonePalette.black : HonestDonePalette.amber,
+                ),
               ),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.calendar_today_outlined,
-                    size: 12, color: _faint),
-                const SizedBox(width: 6),
-                Text('Target: ${_monthYear(goal.targetDate)}',
-                    style: _t(11, FontWeight.w600, _faint)),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: HonestDonePalette.surfaceMuted,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${goal.completedTaskCount}/${goal.taskCount} tasks',
+                    style: _t(11, FontWeight.w700, _ink),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 12,
+                  color: _faint,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Due ${_date(goal.targetDate)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _t(11, FontWeight.w600, _faint),
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: _muted,
+                ),
               ],
             ),
           ],
@@ -350,53 +376,56 @@ class _MomentumCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF15803D), Color(0xFF14532D)],
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: HonestDonePalette.black,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x26111111),
+            blurRadius: 14,
+            offset: Offset(0, 6),
           ),
-        ),
-        child: Column(
-          children: [
-            Text('Momentum is Building!',
-                textAlign: TextAlign.center,
-                style: _t(21, FontWeight.w800, Colors.white)),
-            const SizedBox(height: 10),
-            Text(
-              'You have completed $milestones milestone${milestones == 1 ? '' : 's'} this\nweek. Consistency is your superpower.',
+        ],
+      ),
+      child: Column(
+        children: [
+          Text('Momentum is Building!',
               textAlign: TextAlign.center,
-              style: _t(13, FontWeight.w500, const Color(0xFF86EFAC), h: 1.45),
+              style: _t(20, FontWeight.w800, Colors.white)),
+          const SizedBox(height: 8),
+          Text(
+            'You have completed $milestones milestone${milestones == 1 ? '' : 's'} this\nweek. Consistency is your superpower.',
+            textAlign: TextAlign.center,
+            style: _t(13, FontWeight.w500, HonestDonePalette.faint, h: 1.45),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            width: 104,
+            height: 104,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: HonestDonePalette.amber.withValues(alpha: 0.14),
+              border: Border.all(
+                  color: HonestDonePalette.amber, width: 2),
             ),
-            const SizedBox(height: 22),
-            Container(
-              width: 112,
-              height: 112,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.1),
-                border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2), width: 2),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('$active', style: _t(42, FontWeight.w800, Colors.white)),
-                  Text('ACTIVE\nGOALS',
-                      textAlign: TextAlign.center,
-                      style: _t(8, FontWeight.w700, Colors.white70,
-                          h: 1.3, ls: 1.2)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('$active',
+                    style: _t(38, FontWeight.w800, HonestDonePalette.amber)),
+                Text('ACTIVE\nGOALS',
+                    textAlign: TextAlign.center,
+                    style: _t(8, FontWeight.w700, Colors.white70,
+                        h: 1.3, ls: 1.2)),
                 ],
               ),
             ),
           ],
         ),
-      ),
-    );
+      );
+
   }
 }
 

@@ -138,6 +138,22 @@ class UserProfile {
   final String name;
   final String email;
 
+  /// Human-friendly display name. If [name] is empty or happens to hold an
+  /// email address, derives a clean name from the local part before `@`.
+  String get displayName {
+    final trimmed = name.trim();
+    if (trimmed.isNotEmpty && !trimmed.contains('@')) return trimmed;
+    final source = trimmed.isNotEmpty ? trimmed : email.trim();
+    if (source.isEmpty) return '';
+    final local = source.split('@').first;
+    final cleaned = local.replaceAll(RegExp(r'[._-]+'), ' ').trim();
+    if (cleaned.isEmpty) return local;
+    return cleaned
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       id: json['id'] as String? ?? '',

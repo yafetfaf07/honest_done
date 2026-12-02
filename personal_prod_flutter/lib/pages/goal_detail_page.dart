@@ -4,18 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/focus_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
-const _bg = Color(0xFFF7F5FF);
-const _ink = Color(0xFF111827);
-const _muted = Color(0xFF4B5563);
-const _faint = Color(0xFF6B7280);
-const _green = Color(0xFF22C55E);
-const _greenDeep = Color(0xFF166534);
-const _blue = Color(0xFF3B82F6);
+const _bg = HonestDonePalette.bg;
+const _ink = HonestDonePalette.black;
+const _muted = HonestDonePalette.muted;
+const _faint = HonestDonePalette.faint;
+const _green = HonestDonePalette.amber;
+const _greenDeep = HonestDonePalette.amberDeep;
+const _blue = HonestDonePalette.black;
 
 TextStyle _t(double size, FontWeight w, Color c, {double? h}) =>
     GoogleFonts.plusJakartaSans(
@@ -60,9 +61,17 @@ class GoalDetailPage extends StatelessWidget {
                   const SizedBox(height: 22),
                   Row(
                     children: const [
-                      _Tag('Development', Color(0xFFDBEAFE), Color(0xFF1E40AF)),
+                      _Tag(
+                        'Goal Focus',
+                        HonestDonePalette.surfaceMuted,
+                        HonestDonePalette.black,
+                      ),
                       SizedBox(width: 8),
-                      _Tag('Deep Focus', Color(0xFFFFE7D6), Color(0xFF9A3412)),
+                      _Tag(
+                        'Deep Work',
+                        HonestDonePalette.amberSoft,
+                        HonestDonePalette.amberDeep,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -73,15 +82,48 @@ class GoalDetailPage extends StatelessWidget {
                   if (live.description.isNotEmpty)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEEEBFC),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE0DCF5)),
+                        color: HonestDonePalette.card,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: HonestDonePalette.border),
                       ),
-                      child: Text(
-                        live.description,
-                        style: _t(14, FontWeight.w400, _muted, h: 1.5),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              width: 3,
+                              decoration: BoxDecoration(
+                                color: HonestDonePalette.amber,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'DESCRIPTION',
+                                    style: _t(10, FontWeight.w700, _faint)
+                                        .copyWith(letterSpacing: 1.0),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    live.description,
+                                    style: _t(
+                                      14,
+                                      FontWeight.w400,
+                                      HonestDonePalette.charcoal,
+                                      h: 1.55,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   const SizedBox(height: 24),
@@ -116,30 +158,36 @@ class GoalDetailPage extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _green,
-                    foregroundColor: _greenDeep,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => FocusPage(
-                        title: live.name,
-                        goalId: live.id,
-                        minutes: 60,
+              child: PressScale(
+                pressedScale: 0.97,
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: HonestDonePalette.black,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                  ),
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(
-                    'Start Session',
-                    style: _t(17, FontWeight.w800, _greenDeep),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => FocusPage(
+                          title: live.name,
+                          goalId: live.id,
+                          minutes: 60,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: HonestDonePalette.amber,
+                    ),
+                    label: Text(
+                      'Start Session',
+                      style: _t(16, FontWeight.w800, Colors.white),
+                    ),
                   ),
                 ),
               ),
@@ -185,22 +233,28 @@ class _GenerateTasksButtonState extends State<_GenerateTasksButton> {
   Widget build(BuildContext context) {
     return FilledButton.icon(
       style: FilledButton.styleFrom(
-        backgroundColor: _green,
-        foregroundColor: _greenDeep,
-        minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: HonestDonePalette.amber,
+        foregroundColor: HonestDonePalette.black,
+        minimumSize: const Size.fromHeight(50),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: HonestDonePalette.black, width: 1.2),
+        ),
       ),
       onPressed: _isGenerating ? null : _generate,
       icon: _isGenerating
           ? const SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: HonestDonePalette.black,
+              ),
             )
-          : const Icon(Icons.auto_awesome),
+          : const Icon(Icons.auto_awesome, color: HonestDonePalette.black),
       label: Text(
         _isGenerating ? 'Generating...' : 'Generate 5 demo tasks & quizzes',
-        style: _t(14, FontWeight.w700, _greenDeep),
+        style: _t(14, FontWeight.w800, HonestDonePalette.black),
       ),
     );
   }
@@ -213,40 +267,21 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        GestureDetector(
+        PressScale(
           onTap: () => Navigator.of(context).pop(),
           child: Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: Color(0xFFE8E4F8),
-              shape: BoxShape.circle,
+            decoration: BoxDecoration(
+              color: HonestDonePalette.surfaceMuted,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: HonestDonePalette.border),
             ),
-            child: const Icon(Icons.arrow_back, size: 20, color: _greenDeep),
+            child: const Icon(Icons.arrow_back_rounded, size: 19, color: _ink),
           ),
         ),
         const SizedBox(width: 12),
-        Text('FocusForge', style: _t(20, FontWeight.w800, _greenDeep)),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFDCFCE7),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.local_fire_department,
-                size: 16,
-                color: Color(0xFFF97316),
-              ),
-              const SizedBox(width: 4),
-              Text('12', style: _t(13, FontWeight.w800, _greenDeep)),
-            ],
-          ),
-        ),
+        const HonestDoneBrand(logoSize: 30, fontSize: 17),
       ],
     );
   }

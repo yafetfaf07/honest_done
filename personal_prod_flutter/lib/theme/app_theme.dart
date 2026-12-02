@@ -15,21 +15,32 @@ abstract final class AppTheme {
       brightness: brightness,
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppPalette.green600,
+        seedColor: colors.accentSolid,
         brightness: brightness,
       ),
     );
 
+    const buttonRadius = BorderRadius.all(Radius.circular(10));
+
     return base.copyWith(
       extensions: <ThemeExtension<dynamic>>[colors],
       scaffoldBackgroundColor: colors.bgPage,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _SmoothSlidePageTransitionsBuilder(),
+          TargetPlatform.iOS: _SmoothSlidePageTransitionsBuilder(),
+          TargetPlatform.windows: _SmoothSlidePageTransitionsBuilder(),
+          TargetPlatform.macOS: _SmoothSlidePageTransitionsBuilder(),
+          TargetPlatform.linux: _SmoothSlidePageTransitionsBuilder(),
+        },
+      ),
       colorScheme: base.colorScheme.copyWith(
         primary: colors.accentSolid,
         onPrimary: colors.textOnAccent,
         surface: colors.bgSurface,
         onSurface: colors.textPrimary,
         error: colors.dangerSolid,
-        onError: colors.textOnAccent,
+        onError: Colors.white,
       ),
       textTheme: GoogleFonts.outfitTextTheme(base.textTheme).apply(
         bodyColor: colors.textPrimary,
@@ -54,36 +65,39 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: colors.accentSolid,
-          foregroundColor: colors.textOnAccent,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+          backgroundColor: colors.textPrimary,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: const RoundedRectangleBorder(borderRadius: buttonRadius),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: colors.accentSolid,
-          foregroundColor: colors.textOnAccent,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+          backgroundColor: colors.textPrimary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: const RoundedRectangleBorder(borderRadius: buttonRadius),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colors.accentSolid,
-        foregroundColor: colors.textOnAccent,
+        foregroundColor: colors.textPrimary,
+        shape: const RoundedRectangleBorder(borderRadius: buttonRadius),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: colors.accentText,
+          foregroundColor: colors.textPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: const RoundedRectangleBorder(borderRadius: buttonRadius),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.textPrimary,
-          side: BorderSide(color: colors.borderDefault),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+          side: BorderSide(color: colors.borderStrong),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: const RoundedRectangleBorder(borderRadius: buttonRadius),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -112,8 +126,36 @@ abstract final class AppTheme {
 
   static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
-      borderRadius: AppRadii.mdAll,
+      borderRadius: const BorderRadius.all(Radius.circular(10)),
       borderSide: BorderSide(color: color, width: width),
+    );
+  }
+}
+
+class _SmoothSlidePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothSlidePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final slide = Tween<Offset>(
+      begin: const Offset(0.06, 0),
+      end: Offset.zero,
+    ).animate(curved);
+
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(position: slide, child: child),
     );
   }
 }

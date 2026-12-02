@@ -3,18 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 
-const _bg = Color(0xFFF7F5FF);
-const _ink = Color(0xFF111827);
-const _muted = Color(0xFF4B5563);
-const _faint = Color(0xFF6B7280);
-const _green = Color(0xFF22C55E);
-const _greenDeep = Color(0xFF166534);
-const _border = Color(0xFFE5E7EB);
+const _bg = HonestDonePalette.bg;
+const _ink = HonestDonePalette.black;
+const _muted = HonestDonePalette.muted;
+const _faint = HonestDonePalette.faint;
+const _accent = HonestDonePalette.amber;
+const _accentDeep = HonestDonePalette.amberDeep;
+const _border = HonestDonePalette.border;
 
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
-    GoogleFonts.plusJakartaSans(
+    GoogleFonts.outfit(
       fontSize: size,
       fontWeight: w,
       color: c,
@@ -41,7 +42,7 @@ class AddGoalSheet extends StatefulWidget {
       useSafeArea: true,
       backgroundColor: _bg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => const AddGoalSheet(),
     );
@@ -171,16 +172,16 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: _border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: _border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _green, width: 1.6),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: _accent, width: 1.8),
         ),
       );
 
@@ -195,7 +196,7 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
               style: _t(26, FontWeight.w800, _ink, h: 1.15)),
           const SizedBox(height: 8),
           Text(
-            'Clear goals are the first step to massive\nmomentum. What are we forging today?',
+            'Clear goals are the first step to real\nmomentum. What are you getting done?',
             style: _t(14, FontWeight.w400, _muted, h: 1.4),
           ),
           const SizedBox(height: 20),
@@ -233,18 +234,21 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
           const SizedBox(height: 22),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: _greenDeep,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+            child: PressScale(
+              onTap: _next,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _ink,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: _next,
+                child: Text('Next Step',
+                    style: _t(15, FontWeight.w700, Colors.white)),
               ),
-              onPressed: _next,
-              child: Text('Next Step',
-                  style: _t(15, FontWeight.w700, Colors.white)),
             ),
           ),
         ],
@@ -273,13 +277,14 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _green.withValues(alpha: 0.6), width: 1.5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: _accent.withValues(alpha: 0.7), width: 1.5),
             ),
             child: Column(
               children: [
                 const Icon(Icons.cloud_upload_outlined,
-                    size: 38, color: _greenDeep),
+                    size: 38, color: _accentDeep),
                 const SizedBox(height: 10),
                 Text('Tap to upload a file',
                     style: _t(15, FontWeight.w700, _ink)),
@@ -296,12 +301,13 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: _border),
             ),
             child: Row(
               children: [
-                const Icon(Icons.insert_drive_file_outlined, color: _greenDeep),
+                const Icon(Icons.insert_drive_file_outlined,
+                    color: _accentDeep),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -334,12 +340,14 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
             const Spacer(),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _greenDeep,
-                foregroundColor: Colors.white,
+                backgroundColor: _accent,
+                foregroundColor: _ink,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: _ink, width: 1.2),
+                ),
               ),
               onPressed: _submitting ? null : _create,
               child: _submitting
@@ -347,10 +355,10 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2, color: _ink),
                     )
                   : Text(file == null ? 'Skip & Create' : 'Create Goal',
-                      style: _t(15, FontWeight.w700, Colors.white)),
+                      style: _t(15, FontWeight.w800, _ink)),
             ),
           ],
         ),
@@ -405,8 +413,8 @@ class _StepBar extends StatelessWidget {
             child: LinearProgressIndicator(
               value: (step + 1) / total,
               minHeight: 6,
-              backgroundColor: const Color(0xFFE0E7FF),
-              valueColor: const AlwaysStoppedAnimation(_green),
+              backgroundColor: HonestDonePalette.track,
+              valueColor: const AlwaysStoppedAnimation(_accent),
             ),
           ),
         ],

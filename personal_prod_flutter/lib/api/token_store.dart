@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Persists the session: access token, refresh token, and the cached profile.
@@ -36,8 +37,14 @@ class TokenStore {
   }
 
   Future<void> load() async {
-    _accessToken = await _storage.read(key: _accessKey);
-    _refreshToken = await _storage.read(key: _refreshKey);
+    try {
+      _accessToken = await _storage.read(key: _accessKey);
+      _refreshToken = await _storage.read(key: _refreshKey);
+    } catch (error) {
+      debugPrint('TokenStore.load failed: $error');
+      _accessToken = null;
+      _refreshToken = null;
+    }
   }
 
   Future<void> saveSession({
@@ -57,7 +64,13 @@ class TokenStore {
   }
 
   Future<Map<String, dynamic>?> readUser() async {
-    final raw = await _storage.read(key: _userKey);
+    String? raw;
+    try {
+      raw = await _storage.read(key: _userKey);
+    } catch (error) {
+      debugPrint('TokenStore.readUser failed: $error');
+      return null;
+    }
     if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw);
@@ -87,8 +100,12 @@ class TokenStore {
   Future<void> clear() async {
     _accessToken = null;
     _refreshToken = null;
-    await _storage.delete(key: _accessKey);
-    await _storage.delete(key: _refreshKey);
-    await _storage.delete(key: _userKey);
+    try {
+      await _storage.delete(key: _accessKey);
+      await _storage.delete(key: _refreshKey);
+      await _storage.delete(key: _userKey);
+    } catch (error) {
+      debugPrint('TokenStore.clear failed: $error');
+    }
   }
 }

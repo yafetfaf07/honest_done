@@ -193,9 +193,9 @@ func endDateValue(end *time.Time) time.Time {
 func (t *taskRepository) GetTaskByUserId(ctx context.Context, userId string) (*[]entities.Task, error) {
 	var tasks []dbmodels.TodoTaskDB
 	// Tasks do not carry a user id. Ownership is reached through the parent
-	// goal, so filter on goals.user_id rather than todo_tasks.goal_id.
+	// goal, so filter on goals.user_id rather than todo_task_dbs.goal_id.
 	err := t.db.WithContext(ctx).
-		Joins("JOIN goals ON goals.id = todo_tasks.goal_id").
+		Joins("JOIN goals ON goals.id = todo_task_dbs.goal_id").
 		Where("goals.user_id = ?", userId).
 		Find(&tasks).Error
 	if err != nil {
@@ -256,8 +256,8 @@ func (t *taskRepository) GetUserIdByTaskId(ctx context.Context, taskID string) (
 	err := t.db.WithContext(ctx).
 		Model(&dbmodels.TodoTaskDB{}).
 		Select("goals.user_id").
-		Joins("JOIN goals ON goals.id = todo_tasks.goal_id").
-		Where("todo_tasks.id = ?", taskID).
+		Joins("JOIN goals ON goals.id = todo_task_dbs.goal_id").
+		Where("todo_task_dbs.id = ?", taskID).
 		Scan(&userId).Error
 	if err != nil {
 		return "", err

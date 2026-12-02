@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/api/api_exception.dart';
-import 'package:personal_prod/components/quiz_sheet.dart';
 import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/pages/quiz_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
@@ -45,13 +45,14 @@ Future<void> toggleTask(BuildContext context, Task task, bool completed) async {
     return;
   }
 
-  final completedByQuiz = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => QuizSheet(
-      taskId: task.id,
-      questions: questions,
-      onSubmit: tasks.submitQuizAnswers,
+  final completedByQuiz = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => QuizPage(
+        taskId: task.id,
+        taskTitle: task.title,
+        questions: questions,
+        onSubmit: tasks.submitQuizAnswers,
+      ),
     ),
   );
   if (completedByQuiz == true && context.mounted) {

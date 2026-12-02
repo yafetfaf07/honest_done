@@ -17,17 +17,11 @@ import 'package:personal_prod/state/tasks_provider.dart';
 import 'package:personal_prod/theme/app_theme.dart';
 import 'package:personal_prod/theme/colors.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
   final tokens = TokenStore();
-  await tokens.load();
-
-  // Reminder channels. Initialised before the first frame so an alarm can be
-  // re-registered as soon as the task list loads, and so the permission
-  // prompts appear in the context of a signed-in user rather than a cold start.
   final notifications = NotificationService();
-  await notifications.init();
 
   final realtime = RealtimeService(
     baseUrl: apiBaseUrl,
@@ -53,6 +47,9 @@ Future<void> main() async {
       realtime: realtime,
     ),
   );
+
+  // Prepare notification channels without blocking the first frame.
+  unawaited(notifications.init());
 }
 
 /// Backend origin.
@@ -102,7 +99,7 @@ class FinchApp extends StatelessWidget {
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'Forge',
+        title: 'Honest Done',
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.light,
@@ -162,6 +159,7 @@ class _SessionCoordinatorState extends State<SessionCoordinator> {
 
     if (auth.isSignedIn) {
       unawaited(reminders.connect());
+      unawaited(_notifications?.requestPermissions());
     } else {
       unawaited(_teardown());
     }

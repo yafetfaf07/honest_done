@@ -7,17 +7,18 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/api/api_exception.dart';
 import 'package:personal_prod/api/api_service.dart';
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
-const _bg = Color(0xFFF4F4FD);
-const _ink = Color(0xFF111827);
-const _muted = Color(0xFF4B5563);
-const _faint = Color(0xFF6B7280);
-const _green = Color(0xFF22C55E);
-const _greenDeep = Color(0xFF166534);
-const _border = Color(0xFFE5E7EB);
+const _bg = HonestDonePalette.bg;
+const _ink = HonestDonePalette.black;
+const _muted = HonestDonePalette.muted;
+const _faint = HonestDonePalette.faint;
+const _green = HonestDonePalette.amber;
+const _greenDeep = HonestDonePalette.amberDeep;
+const _border = HonestDonePalette.border;
 
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
     GoogleFonts.plusJakartaSans(
@@ -397,36 +398,9 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return const Row(
       children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: _greenDeep,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: const Icon(Icons.timer_outlined, size: 18, color: Colors.white),
-        ),
-        const SizedBox(width: 10),
-        Text('FocusForge', style: _t(20, FontWeight.w800, _greenDeep)),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE5E7FB),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.local_fire_department,
-                  size: 15, color: _greenDeep),
-              const SizedBox(width: 4),
-              Text('$streak', style: _t(12, FontWeight.w800, _ink)),
-            ],
-          ),
-        ),
+        HonestDoneBrand(logoSize: 32, fontSize: 18),
       ],
     );
   }
