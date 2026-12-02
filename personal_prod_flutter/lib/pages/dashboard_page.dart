@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/pages/focus_page.dart';
 import 'package:personal_prod/pages/tasks_page.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
@@ -133,9 +134,45 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
-        HonestDoneBrand(),
+        const HonestDoneBrand(),
+        const Spacer(),
+        PressScale(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const FocusPage()),
+          ),
+          pressedScale: 0.93,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _P.black,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1F111111),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.play_arrow_rounded,
+                  size: 16,
+                  color: _P.amber,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Focus',
+                  style: _t(12, FontWeight.w800, Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -654,18 +691,20 @@ class _TaskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = task.isCompleted;
+    final locked = !done && isFutureTask(task);
     final at = task.scheduleTime.toLocal();
     final time =
         '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
     return PressScale(
       onTap: pending ? null : () => toggleTask(context, task, !done),
-      pressedScale: 0.97,
+      pressedScale: locked ? 1.0 : 0.97,
+      haptic: !locked,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: done ? _P.surfaceMuted : Colors.white,
+          color: (done || locked) ? _P.surfaceMuted : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: _P.border),
         ),
@@ -679,13 +718,19 @@ class _TaskRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
                 color: done ? _P.amber : Colors.transparent,
                 border: Border.all(
-                  color: done ? _P.amber : _P.faint,
+                  color: done ? _P.amber : (locked ? _P.border : _P.faint),
                   width: 1.8,
                 ),
               ),
               child: done
                   ? const Icon(Icons.check_rounded, size: 14, color: _P.black)
-                  : null,
+                  : locked
+                      ? const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 12,
+                          color: _P.faint,
+                        )
+                      : null,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -696,12 +741,15 @@ class _TaskRow extends StatelessWidget {
                     task.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _t(13, FontWeight.w600, done ? _P.faint : _P.black)
-                        .copyWith(
-                          decoration: done
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none,
-                        ),
+                    style: _t(
+                      13,
+                      FontWeight.w600,
+                      (done || locked) ? _P.faint : _P.black,
+                    ).copyWith(
+                      decoration: done
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
+                    ),
                   ),
                   if (task.description.isNotEmpty) ...[
                     const SizedBox(height: 2),
@@ -717,8 +765,16 @@ class _TaskRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              done ? 'Done' : time,
-              style: _t(12, FontWeight.w600, done ? _P.amberDeep : _P.muted),
+              done
+                  ? 'Done'
+                  : locked
+                      ? 'Upcoming'
+                      : time,
+              style: _t(
+                12,
+                FontWeight.w600,
+                done ? _P.amberDeep : (locked ? _P.faint : _P.muted),
+              ),
             ),
           ],
         ),
@@ -769,7 +825,11 @@ class _ActiveGoalsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final list = goals.goals.take(3).toList();
+    final today = _day(DateTime.now());
+    final list = goals.goals
+        .where((g) => !_day(g.targetDate.toLocal()).isBefore(today))
+        .take(3)
+        .toList();
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _card(),

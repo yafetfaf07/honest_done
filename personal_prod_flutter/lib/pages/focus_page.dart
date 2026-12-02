@@ -398,9 +398,30 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    final canPop = Navigator.of(context).canPop();
+    return Row(
       children: [
-        HonestDoneBrand(logoSize: 32, fontSize: 18),
+        if (canPop) ...[
+          PressScale(
+            onTap: () => Navigator.of(context).pop(),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: HonestDonePalette.surfaceMuted,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: HonestDonePalette.border),
+              ),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                size: 19,
+                color: HonestDonePalette.black,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+        ],
+        const HonestDoneBrand(logoSize: 32, fontSize: 18),
       ],
     );
   }

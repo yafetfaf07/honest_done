@@ -7,11 +7,31 @@ import 'package:personal_prod/pages/quiz_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
+/// Returns true when [task] is scheduled for a calendar day after today.
+bool isFutureTask(Task task) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final scheduled = task.scheduleTime.toLocal();
+  final scheduledDay = DateTime(scheduled.year, scheduled.month, scheduled.day);
+  return scheduledDay.isAfter(today);
+}
+
 /// Completes or reopens a task and keeps derived goal progress in sync.
 ///
 /// Shared by the dashboard and the tasks page so both refresh goals the same way
 /// and both offer the task's quiz.
 Future<void> toggleTask(BuildContext context, Task task, bool completed) async {
+  if (isFutureTask(task)) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'This task is scheduled for a future date and cannot be accessed yet.',
+        ),
+      ),
+    );
+    return;
+  }
+
   final tasks = context.read<TasksProvider>();
   if (!completed) {
     final ok = await tasks.setCompleted(task, false);

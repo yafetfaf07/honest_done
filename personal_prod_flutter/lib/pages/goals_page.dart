@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -141,17 +139,7 @@ class GoalsPage extends StatelessWidget {
                   const SizedBox(height: 18),
                 ],
                 _MomentumCard(milestones: weekTotal, active: goals.goals.length),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Focus Pulse', style: _t(20, FontWeight.w800, _ink)),
-                    Text('This Week',
-                        style: _t(12, FontWeight.w700, _greenDeep)),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _FocusPulse(counts: week),
+                const SizedBox(height: 80),
               ],
             ),
           ),
@@ -426,66 +414,5 @@ class _MomentumCard extends StatelessWidget {
         ),
       );
 
-  }
-}
-
-class _FocusPulse extends StatelessWidget {
-  const _FocusPulse({required this.counts});
-
-  final List<int> counts;
-
-  @override
-  Widget build(BuildContext context) {
-    const names = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-    final peak = counts.reduce(math.max);
-    final peakIdx = peak == 0 ? -1 : counts.indexOf(peak);
-
-    return Container(
-      height: 190,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFECFB),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var i = 0; i < 7; i++)
-            Expanded(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 14,
-                    child: i == peakIdx
-                        ? Text(names[i],
-                            style: _t(9, FontWeight.w800, _greenDeep))
-                        : null,
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: FractionallySizedBox(
-                        heightFactor: peak == 0
-                            ? 0.15 + (i % 4) * 0.1
-                            : math.max(0.12, counts[i] / peak),
-                        child: Container(
-                          width: 22,
-                          decoration: BoxDecoration(
-                            color: i == peakIdx
-                                ? _green
-                                : const Color(0xFFBBF7D0)
-                                    .withValues(alpha: 0.7),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }

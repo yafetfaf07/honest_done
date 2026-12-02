@@ -37,6 +37,16 @@ class TasksPage extends StatelessWidget {
       toggleTask(context, task, completed);
 
   void _openQuestions(BuildContext context, Task task) {
+    if (isFutureTask(task)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'This task is scheduled for a future date and cannot be accessed yet.',
+          ),
+        ),
+      );
+      return;
+    }
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => QuestionsPage(task: task)));
