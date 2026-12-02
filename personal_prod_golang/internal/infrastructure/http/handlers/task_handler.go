@@ -3,14 +3,18 @@ package handlers
 import (
 	"context"
 	"errors"
+	"io"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"github.com/yafetfaf07/personal_prod.git/internal/application/docparse"
 	"github.com/yafetfaf07/personal_prod.git/internal/application/dtos"
+	aiusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/ai"
 	usecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/task"
 	"github.com/yafetfaf07/personal_prod.git/internal/infrastructure/http/middleware"
 )
@@ -180,12 +184,12 @@ func invalidateTaskCache(ctx context.Context, redis *redis.Client, userId string
 	}
 }
 
-// GenerateTasksHandler creates a batch of tasks for a goal. For now the batch
-// is fixed at 5 tasks with auto-assigned end dates; later the LLM will
-// generate the batch contents.
+// GenerateTasksHandler creates a batch of AI-generated tasks (and quizzes) for
+// a goal and persists them to Postgres. Accepts either multipart/form-data with
+// an optional PDF/DOCX file (<= 10 MB, converted to compact Markdown) or JSON.
 func (t *TaskHandler) GenerateTasksHandler(redis *redis.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
 		defer cancel()
 
 		userId := c.GetString("user_id")
@@ -196,9 +200,60 @@ func (t *TaskHandler) GenerateTasksHandler(redis *redis.Client) gin.HandlerFunc 
 		}
 
 		var request dtos.GenerateTasksRequest
-		if err := c.ShouldBindBodyWithJSON(&request); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
+		contentType := c.GetHeader("Content-Type")
+		if strings.HasPrefix(contentType, "multipart/form-data") {
+			// Cap entire multipart body to 10 MB + 1 MB overhead for form metadata.
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, docparse.MaxDocumentBytes+(1<<20))
+			if err := c.Request.ParseMultipartForm(docparse.MaxDocumentBytes); err != nil {
+				var maxErr *http.MaxBytesError
+				if errors.As(err, &maxErr) {
+					c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": docparse.ErrFileTooLarge.Error()})
+					return
+				}
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid multipart upload"})
+				return
+			}
+
+			if rawStart := strings.TrimSpace(c.PostForm("start_date")); rawStart != "" {
+				if parsed, err := time.Parse(time.RFC3339, rawStart); err == nil {
+					request.StartDate = parsed
+				}
+			}
+
+			fileHeader, err := c.FormFile("file")
+			if err == nil && fileHeader != nil {
+				if fileHeader.Size > docparse.MaxDocumentBytes {
+					c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": docparse.ErrFileTooLarge.Error()})
+					return
+				}
+				f, err := fileHeader.Open()
+				if err != nil {
+					c.JSON(http.StatusBadRequest, gin.H{"error": "could not read uploaded file"})
+					return
+				}
+				defer f.Close()
+
+				data, err := io.ReadAll(io.LimitReader(f, docparse.MaxDocumentBytes+1))
+				if err != nil {
+					c.JSON(http.StatusBadRequest, gin.H{"error": "could not read uploaded file"})
+					return
+				}
+				markdown, err := docparse.ExtractDocumentMarkdown(fileHeader.Filename, data)
+				if err != nil {
+					status := http.StatusBadRequest
+					if errors.Is(err, docparse.ErrFileTooLarge) {
+						status = http.StatusRequestEntityTooLarge
+					}
+					c.JSON(status, gin.H{"error": err.Error()})
+					return
+				}
+				request.MaterialMarkdown = markdown
+			}
+		} else if c.Request.ContentLength > 0 {
+			if err := c.ShouldBindBodyWithJSON(&request); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
 		}
 
 		res, err := t.taskGenerator.GenerateTasks(ctx, &request, goalId.String(), userId)
@@ -210,6 +265,12 @@ func (t *TaskHandler) GenerateTasksHandler(redis *redis.Client) gin.HandlerFunc 
 				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			case errors.Is(err, usecase.ErrScheduleTimeConflict):
 				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			case errors.Is(err, aiusecase.ErrProviderKeyNotFound):
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Add your OpenRouter API key in Profile before generating AI tasks."})
+			case errors.Is(err, aiusecase.ErrEncryptionUnavailable):
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+			case errors.Is(err, aiusecase.ErrOpenRouterUnavailable), errors.Is(err, usecase.ErrInvalidAIPlan):
+				c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			case errors.Is(err, usecase.ErrGoalTargetDateMissing),
 				errors.Is(err, usecase.ErrGoalTargetDatePassed),
 				errors.Is(err, usecase.ErrNoRoomForTasks),

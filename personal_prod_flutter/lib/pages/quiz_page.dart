@@ -64,12 +64,20 @@ class _QuizPageState extends State<QuizPage> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final total = widget.questions.length;
     final answered = _answers.length;
     final progress = total == 0 ? 1.0 : answered / total;
 
+    final submitBg = _submitted
+        ? p.amber
+        : (p.isDark ? p.amber : HonestDonePalette.black);
+    final submitFg = _submitted
+        ? HonestDonePalette.black
+        : (p.isDark ? HonestDonePalette.black : Colors.white);
+
     return Scaffold(
-      backgroundColor: HonestDonePalette.bg,
+      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -83,14 +91,14 @@ class _QuizPageState extends State<QuizPage> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: HonestDonePalette.surfaceMuted,
+                        color: p.surfaceMuted,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: HonestDonePalette.border),
+                        border: Border.all(color: p.border),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.arrow_back_rounded,
                         size: 19,
-                        color: HonestDonePalette.black,
+                        color: p.ink,
                       ),
                     ),
                   ),
@@ -101,22 +109,13 @@ class _QuizPageState extends State<QuizPage> {
                       children: [
                         Text(
                           _submitted ? 'VERIFIED' : 'HONEST CHECK',
-                          style: _t(
-                            10,
-                            FontWeight.w700,
-                            HonestDonePalette.amberDeep,
-                            ls: 1.0,
-                          ),
+                          style: _t(10, FontWeight.w700, p.amberDeep, ls: 1.0),
                         ),
                         Text(
                           widget.taskTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: _t(
-                            16,
-                            FontWeight.w800,
-                            HonestDonePalette.black,
-                          ),
+                          style: _t(16, FontWeight.w800, p.ink),
                         ),
                       ],
                     ),
@@ -127,13 +126,13 @@ class _QuizPageState extends State<QuizPage> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: HonestDonePalette.card,
+                      color: p.card,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: HonestDonePalette.border),
+                      border: Border.all(color: p.border),
                     ),
                     child: Text(
                       '$answered/$total',
-                      style: _t(12, FontWeight.w800, HonestDonePalette.black),
+                      style: _t(12, FontWeight.w800, p.ink),
                     ),
                   ),
                 ],
@@ -146,10 +145,8 @@ class _QuizPageState extends State<QuizPage> {
                 child: LinearProgressIndicator(
                   value: progress.clamp(0.0, 1.0),
                   minHeight: 5,
-                  backgroundColor: HonestDonePalette.track,
-                  valueColor: const AlwaysStoppedAnimation(
-                    HonestDonePalette.amber,
-                  ),
+                  backgroundColor: p.track,
+                  valueColor: AlwaysStoppedAnimation(p.amber),
                 ),
               ),
             ),
@@ -171,28 +168,22 @@ class _QuizPageState extends State<QuizPage> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: HonestDonePalette.amberSoft,
+                        color: p.amberSoft,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: HonestDonePalette.amberBorder,
-                        ),
+                        border: Border.all(color: p.amberBorder),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.check_circle_rounded,
-                            color: HonestDonePalette.amberDeep,
+                            color: p.amberDeep,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Your answers were saved. This task is now complete.',
-                              style: _t(
-                                13,
-                                FontWeight.w700,
-                                HonestDonePalette.black,
-                              ),
+                              style: _t(13, FontWeight.w700, p.ink),
                             ),
                           ),
                         ],
@@ -206,7 +197,7 @@ class _QuizPageState extends State<QuizPage> {
                         style: _t(
                           13,
                           FontWeight.w600,
-                          const Color(0xFFC33029),
+                          const Color(0xFFFB6254),
                         ),
                       ),
                     ),
@@ -220,14 +211,10 @@ class _QuizPageState extends State<QuizPage> {
                 height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: _submitted
-                        ? HonestDonePalette.amber
-                        : HonestDonePalette.black,
-                    foregroundColor: _submitted
-                        ? HonestDonePalette.black
-                        : Colors.white,
-                    disabledBackgroundColor: HonestDonePalette.track,
-                    disabledForegroundColor: HonestDonePalette.faint,
+                    backgroundColor: submitBg,
+                    foregroundColor: submitFg,
+                    disabledBackgroundColor: p.track,
+                    disabledForegroundColor: p.faint,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -240,12 +227,12 @@ class _QuizPageState extends State<QuizPage> {
                               ? _submit
                               : null,
                   child: _submitting
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: submitFg,
                           ),
                         )
                       : Text(
@@ -253,11 +240,7 @@ class _QuizPageState extends State<QuizPage> {
                           style: _t(
                             15,
                             FontWeight.w800,
-                            _submitted
-                                ? HonestDonePalette.black
-                                : (answered == total
-                                    ? Colors.white
-                                    : HonestDonePalette.faint),
+                            answered == total || _submitted ? submitFg : p.faint,
                           ),
                         ),
                 ),
@@ -287,13 +270,14 @@ class _QuestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: HonestDonePalette.card,
+        color: p.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: HonestDonePalette.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,7 +288,7 @@ class _QuestionCard extends StatelessWidget {
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.0,
-              color: HonestDonePalette.muted,
+              color: p.muted,
             ),
           ),
           const SizedBox(height: 6),
@@ -313,7 +297,7 @@ class _QuestionCard extends StatelessWidget {
             style: GoogleFonts.outfit(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: HonestDonePalette.black,
+              color: p.ink,
               height: 1.35,
             ),
           ),
@@ -343,6 +327,7 @@ class _OptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: PressScale(
@@ -352,14 +337,10 @@ class _OptionRow extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: selected
-                ? HonestDonePalette.amberSoft
-                : HonestDonePalette.bg,
+            color: selected ? p.amberSoft : p.bg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected
-                  ? HonestDonePalette.amber
-                  : HonestDonePalette.border,
+              color: selected ? p.amber : p.border,
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -370,9 +351,7 @@ class _OptionRow extends StatelessWidget {
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_unchecked_rounded,
                 size: 20,
-                color: selected
-                    ? HonestDonePalette.black
-                    : HonestDonePalette.faint,
+                color: selected ? p.amber : p.faint,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -381,7 +360,7 @@ class _OptionRow extends StatelessWidget {
                   style: GoogleFonts.outfit(
                     fontSize: 14,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: HonestDonePalette.black,
+                    color: p.ink,
                   ),
                 ),
               ),

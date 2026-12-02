@@ -14,6 +14,7 @@ import (
 	"github.com/yafetfaf07/personal_prod.git/internal/domain/interfaces"
 	dbmodels "github.com/yafetfaf07/personal_prod.git/internal/infrastructure/database/db_models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type taskRepository struct {
@@ -156,7 +157,8 @@ func (t *taskRepository) CreateTasks(ctx context.Context, tasks []*entities.Task
 
 	created := make([]entities.Task, 0, len(rows))
 	err = t.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&rows).Error; err != nil {
+		// Omit belongsTo associations so GORM does not try to upsert a zero-value GoalDB.
+		if err := tx.Omit(clause.Associations).Create(&rows).Error; err != nil {
 			if isScheduleTimeConflict(err) {
 				return usecase.ErrScheduleTimeConflict
 			}

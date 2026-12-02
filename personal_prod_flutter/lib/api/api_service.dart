@@ -189,6 +189,48 @@ class ApiService {
     return Task.fromJson(json);
   }
 
+  Future<List<Task>> generateTasksForGoal({
+    required String goalId,
+    DateTime? startDate,
+    String? filePath,
+    List<int>? fileBytes,
+    String? fileName,
+  }) async {
+    const aiTimeout = Duration(seconds: 65);
+    final hasFile =
+        (fileBytes != null && fileName != null) ||
+        (filePath != null && filePath.isNotEmpty);
+
+    final List<dynamic> list;
+    if (hasFile) {
+      list = await client.postMultipartList(
+        '$_taskBase/generate/$goalId',
+        fields: {
+          if (startDate != null)
+            'start_date': startDate.toUtc().toIso8601String(),
+        },
+        filePath: filePath,
+        fileBytes: fileBytes,
+        fileName: fileName,
+        timeout: aiTimeout,
+      );
+    } else {
+      list = await client.postList(
+        '$_taskBase/generate/$goalId',
+        body: {
+          if (startDate != null)
+            'start_date': startDate.toUtc().toIso8601String(),
+        },
+        timeout: aiTimeout,
+      );
+    }
+
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(Task.fromJson)
+        .toList(growable: false);
+  }
+
   Future<Task> setTaskCompleted(String taskId, bool completed) async {
     final action = completed ? 'complete' : 'uncomplete';
     final json = await client.patch('$_taskBase/$taskId/$action');

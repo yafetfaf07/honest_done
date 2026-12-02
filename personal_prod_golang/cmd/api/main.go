@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 
 	"github.com/yafetfaf07/personal_prod.git/internal/application/services"
 	aiusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/ai"
@@ -65,7 +66,8 @@ func main() {
 	// The generator needs the goal repo to clamp task end dates to the goal's
 	// target date and question repo to seed mock quizzes until LLM integration.
 	goalRepo := repository.NewGoalRepo(db)
-	taskGenerator := taskusecase.NewTaskGenerator(taskRepo, goalRepo, questionRepo)
+	taskGenerator := taskusecase.NewTaskGenerator(taskRepo, goalRepo, questionRepo).
+		WithAI(openRouterService, os.Getenv("OPENROUTER_TASK_MODEL"))
 	taskHandler := handlers.NewTaskHandler(taskUsecase, taskGenerator)
 
 	// Repo passed DB as DI

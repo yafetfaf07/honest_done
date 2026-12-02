@@ -140,8 +140,12 @@ class TasksProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> generateForGoal(Goal goal) async {
-    final goalId = goal.id;
+  Future<bool> generateForGoal(
+    Goal goal, {
+    String? filePath,
+    List<int>? fileBytes,
+    String? fileName,
+  }) async {
     final now = DateTime.now();
     final startDay = DateTime(now.year, now.month, now.day);
     final targetDay = DateTime(
@@ -149,94 +153,30 @@ class TasksProvider extends ChangeNotifier {
       goal.targetDate.month,
       goal.targetDate.day,
     );
-    final dayCount = targetDay.difference(startDay).inDays + 1;
-    if (dayCount <= 0) {
-      _error =
-          'The goal target date has passed; no mock tasks can be scheduled.';
+    if (targetDay.isBefore(startDay)) {
+      _error = 'The goal target date has passed; no tasks can be scheduled.';
       notifyListeners();
       return false;
     }
 
-    const dailyPlan = <({String title, String objective})>[
-      (
-        title: 'Define today’s milestone',
-        objective: 'Choose one concrete result that moves the goal forward.',
-      ),
-      (
-        title: 'Learn one core concept',
-        objective:
-            'Study one important idea and write a short explanation in your own words.',
-      ),
-      (
-        title: 'Practice with an example',
-        objective: 'Apply what you learned to a small, realistic example.',
-      ),
-      (
-        title: 'Recall without looking',
-        objective:
-            'List the key steps from memory, then check what you missed.',
-      ),
-      (
-        title: 'Build on yesterday',
-        objective:
-            'Use yesterday’s result as the starting point for the next small step.',
-      ),
-      (
-        title: 'Review and improve',
-        objective:
-            'Review recent work, fix one gap, and note what is clearer now.',
-      ),
-      (
-        title: 'Weekly progress check',
-        objective:
-            'Summarize your progress and choose the next priority for the goal.',
-      ),
-    ];
-    final batchId = DateTime.now().microsecondsSinceEpoch;
-    final generated = <Task>[];
-
-    for (var dayOffset = 0; dayOffset < dayCount; dayOffset++) {
-      final taskDay = startDay.add(Duration(days: dayOffset));
-      final scheduleTime = _scheduleTimeForTaskDay(taskDay, now);
-      final dayEnd = DateTime(
-        taskDay.year,
-        taskDay.month,
-        taskDay.day,
-        23,
-        59,
-        59,
+    try {
+      final generated = await api.generateTasksForGoal(
+        goalId: goal.id,
+        startDate: startDay,
+        filePath: filePath,
+        fileBytes: fileBytes,
+        fileName: fileName,
       );
-      final targetEnd = DateTime(
-        targetDay.year,
-        targetDay.month,
-        targetDay.day,
-        23,
-        59,
-        59,
-      );
-      final plan = dailyPlan[dayOffset % dailyPlan.length];
-      final week = dayOffset ~/ dailyPlan.length + 1;
-      final taskId = 'mock-$batchId-$dayOffset';
-      final task = Task(
-        id: taskId,
-        title: '${goal.name} · Day ${dayOffset + 1}: ${plan.title}',
-        description: '${plan.objective} Week $week of your plan.',
-        scheduleTime: scheduleTime,
-        endDate: dayEnd.isAfter(targetEnd) ? targetEnd : dayEnd,
-        completeTime: null,
-        status: Task.statusPending,
-        goalId: goalId,
-      );
-      generated.add(task);
-      _mockTasks[taskId] = task;
-      _mockQuestions[taskId] = _mockQuizFor(task, goal.name);
+      _tasks = <Task>[..._tasks, ...generated];
+      _error = null;
+      unawaited(_notifications?.syncAll(_tasks) ?? Future<void>.value());
+      notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      _error = e.message;
+      notifyListeners();
+      return false;
     }
-
-    _tasks = <Task>[..._tasks, ...generated];
-    _error = null;
-    unawaited(_notifications?.syncAll(_tasks) ?? Future<void>.value());
-    notifyListeners();
-    return true;
   }
 
   DateTime _scheduleTimeForTaskDay(DateTime day, DateTime now) {

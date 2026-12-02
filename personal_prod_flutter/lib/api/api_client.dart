@@ -69,6 +69,62 @@ class ApiClient {
     return json;
   }
 
+  Future<List<dynamic>> postList(
+    String path, {
+    Map<String, dynamic>? body,
+    Duration? timeout,
+  }) async {
+    final headers = await _headers(json: true);
+    final response = await _send(
+      () => _http.post(
+        _uri(path),
+        headers: headers,
+        body: jsonEncode(body ?? <String, dynamic>{}),
+      ),
+      timeout: timeout,
+    );
+    return _decodeList(response);
+  }
+
+  Future<List<dynamic>> postMultipartList(
+    String path, {
+    Map<String, String>? fields,
+    String fileField = 'file',
+    String? filePath,
+    List<int>? fileBytes,
+    String? fileName,
+    Duration? timeout,
+  }) async {
+    Future<http.Response> buildAndSend() async {
+      final request = http.MultipartRequest('POST', _uri(path));
+      final headers = await _headers();
+      request.headers.addAll(headers);
+      if (fields != null) request.fields.addAll(fields);
+      if (fileBytes != null && fileName != null) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            fileField,
+            fileBytes,
+            filename: fileName,
+          ),
+        );
+      } else if (filePath != null && filePath.isNotEmpty) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            fileField,
+            filePath,
+            filename: fileName,
+          ),
+        );
+      }
+      final streamed = await _http.send(request);
+      return http.Response.fromStream(streamed);
+    }
+
+    final response = await _send(buildAndSend, timeout: timeout);
+    return _decodeList(response);
+  }
+
   /// POST that also surfaces the response headers.
   ///
   /// Needed at login and register: the refresh token arrives as an http-only

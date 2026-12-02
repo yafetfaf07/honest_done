@@ -26,6 +26,91 @@ abstract final class HonestDonePalette {
   static const amberBorder = Color(0xFFFDE0A8);
 }
 
+/// Adaptive Honest Done colors that automatically switch between light
+/// (Warm Alabaster + Jet Black + Amber) and dark (Obsidian + Ivory + Amber).
+class HonestDoneThemeColors {
+  const HonestDoneThemeColors({
+    required this.bg,
+    required this.card,
+    required this.surfaceMuted,
+    required this.border,
+    required this.ink,
+    required this.inkSoft,
+    required this.muted,
+    required this.faint,
+    required this.track,
+    required this.amber,
+    required this.amberDeep,
+    required this.amberSoft,
+    required this.amberBorder,
+    required this.heroCard,
+    required this.heroBorder,
+    required this.isDark,
+  });
+
+  final Color bg;
+  final Color card;
+  final Color surfaceMuted;
+  final Color border;
+  final Color ink;
+  final Color inkSoft;
+  final Color muted;
+  final Color faint;
+  final Color track;
+  final Color amber;
+  final Color amberDeep;
+  final Color amberSoft;
+  final Color amberBorder;
+  final Color heroCard;
+  final Color heroBorder;
+  final bool isDark;
+
+  static const light = HonestDoneThemeColors(
+    bg: HonestDonePalette.bg,
+    card: HonestDonePalette.card,
+    surfaceMuted: HonestDonePalette.surfaceMuted,
+    border: HonestDonePalette.border,
+    ink: HonestDonePalette.black,
+    inkSoft: HonestDonePalette.charcoal,
+    muted: HonestDonePalette.muted,
+    faint: HonestDonePalette.faint,
+    track: HonestDonePalette.track,
+    amber: HonestDonePalette.amber,
+    amberDeep: HonestDonePalette.amberDeep,
+    amberSoft: HonestDonePalette.amberSoft,
+    amberBorder: HonestDonePalette.amberBorder,
+    heroCard: HonestDonePalette.black,
+    heroBorder: Colors.transparent,
+    isDark: false,
+  );
+
+  static const dark = HonestDoneThemeColors(
+    bg: Color(0xFF0D0D0F),
+    card: Color(0xFF18181B),
+    surfaceMuted: Color(0xFF232327),
+    border: Color(0xFF2E2E33),
+    ink: Color(0xFFFAF8F4),
+    inkSoft: Color(0xFFE5E0D8),
+    muted: Color(0xFFA8A29E),
+    faint: Color(0xFF78716C),
+    track: Color(0xFF2C2C31),
+    amber: Color(0xFFFF9F1C),
+    amberDeep: Color(0xFFFFB547),
+    amberSoft: Color(0xFF2C210E),
+    amberBorder: Color(0xFF5C4115),
+    heroCard: Color(0xFF18181B),
+    heroBorder: Color(0xFF2E2E33),
+    isDark: true,
+  );
+}
+
+extension HonestDoneThemeContext on BuildContext {
+  HonestDoneThemeColors get hd =>
+      Theme.of(this).brightness == Brightness.dark
+          ? HonestDoneThemeColors.dark
+          : HonestDoneThemeColors.light;
+}
+
 /// Custom vector mark for Honest Done: a sharp jet-black squircle containing a
 /// yellowish-orange precision tracking arc and a bold completion check.
 class HonestDoneLogo extends StatelessWidget {
@@ -108,6 +193,7 @@ class HonestDoneBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -119,13 +205,17 @@ class HonestDoneBrand extends StatelessWidget {
               fontSize: fontSize,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.4,
-              color: HonestDonePalette.black,
+              color: isDark ? Colors.white : HonestDonePalette.black,
             ),
-            children: const [
-              TextSpan(text: 'Honest '),
+            children: [
+              const TextSpan(text: 'Honest '),
               TextSpan(
                 text: 'Done',
-                style: TextStyle(color: HonestDonePalette.amberDeep),
+                style: TextStyle(
+                  color: isDark
+                      ? HonestDonePalette.amber
+                      : HonestDonePalette.amberDeep,
+                ),
               ),
             ],
           ),

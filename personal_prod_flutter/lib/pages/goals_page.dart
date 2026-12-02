@@ -11,19 +11,8 @@ import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
-const _bg = HonestDonePalette.bg;
-const _ink = HonestDonePalette.black;
-const _muted = HonestDonePalette.muted;
-const _faint = HonestDonePalette.faint;
-const _green = HonestDonePalette.amber;
-const _greenDeep = HonestDonePalette.amberDeep;
-const _greenSoft = HonestDonePalette.amberSoft;
-const _blue = HonestDonePalette.black;
-const _blueSoft = HonestDonePalette.surfaceMuted;
-const _track = HonestDonePalette.track;
-
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
-    GoogleFonts.plusJakartaSans(
+    GoogleFonts.outfit(
       fontSize: size,
       fontWeight: w,
       color: c,
@@ -37,10 +26,8 @@ const _months = [
 ];
 
 String _date(DateTime d) => '${_months[d.month - 1]} ${d.day}, ${d.year}';
-String _monthYear(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
-/// Goal list backed by `GET /api/v1/goal/getGoal`, styled as the FocusForge
-/// goals screen: goal cards, a momentum banner and a weekly focus pulse.
+/// Goal list backed by `GET /api/v1/goal/getGoal`.
 class GoalsPage extends StatelessWidget {
   const GoalsPage({super.key});
 
@@ -85,6 +72,7 @@ class GoalsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final goals = context.watch<GoalsProvider>();
     final tasks = context.watch<TasksProvider>().tasks;
     final name = (context.watch<AuthProvider>().user?.displayName ?? '')
@@ -96,7 +84,7 @@ class GoalsPage extends StatelessWidget {
     final weekTotal = week.fold<int>(0, (a, b) => a + b);
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: p.bg,
       body: SafeArea(
         bottom: false,
         child: AsyncViewBuilder(
@@ -115,18 +103,18 @@ class GoalsPage extends StatelessWidget {
             onRefresh: () => goals.load(force: true),
             child: ListView(
               key: const ValueKey('goals-page'),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 const _Header(),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 Text(
-                  name.isEmpty ? '${_greeting()}' : '${_greeting()}, $name',
-                  style: _t(24, FontWeight.w800, _ink),
+                  name.isEmpty ? _greeting() : '${_greeting()}, $name',
+                  style: _t(24, FontWeight.w800, p.ink),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Keep that momentum going. You\'re closer\nthan yesterday.',
-                  style: _t(14, FontWeight.w400, _muted, h: 1.4),
+                  style: _t(14, FontWeight.w400, p.muted, h: 1.4),
                 ),
                 const SizedBox(height: 18),
                 for (var i = 0; i < goals.goals.length; i++) ...[
@@ -136,8 +124,9 @@ class GoalsPage extends StatelessWidget {
                     index: i,
                     onLongPress: () => _confirmDelete(context, goals.goals[i]),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                 ],
+                const SizedBox(height: 4),
                 _MomentumCard(milestones: weekTotal, active: goals.goals.length),
                 const SizedBox(height: 80),
               ],
@@ -155,7 +144,6 @@ class GoalsPage extends StatelessWidget {
     return 'Good Evening';
   }
 
-  /// Completed tasks per weekday for the current week, Monday first.
   static List<int> _weekCounts(List<Task> tasks) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -176,6 +164,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final canPop = Navigator.of(context).canPop();
     return Row(
       children: [
@@ -184,7 +173,7 @@ class _Header extends StatelessWidget {
             padding: const EdgeInsets.only(right: 8),
             child: GestureDetector(
               onTap: () => Navigator.of(context).pop(),
-              child: const Icon(Icons.arrow_back, color: _ink),
+              child: Icon(Icons.arrow_back, color: p.ink),
             ),
           ),
         const HonestDoneBrand(),
@@ -207,6 +196,7 @@ class _GoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final isComplete = goal.progress >= 100;
     final progressValue = (goal.progress / 100).clamp(0.0, 1.0);
 
@@ -219,16 +209,18 @@ class _GoalCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: HonestDonePalette.card,
+          color: p.card,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: HonestDonePalette.border),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A111111),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
+          border: Border.all(color: p.border),
+          boxShadow: p.isDark
+              ? const []
+              : const [
+                  BoxShadow(
+                    color: Color(0x0A111111),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
+                  ),
+                ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,18 +233,14 @@ class _GoalCard extends StatelessWidget {
                   height: 36,
                   decoration: BoxDecoration(
                     color: isComplete
-                        ? HonestDonePalette.amber
-                        : HonestDonePalette.black,
+                        ? p.amber
+                        : (p.isDark ? p.surfaceMuted : HonestDonePalette.black),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
-                    isComplete
-                        ? Icons.check_rounded
-                        : Icons.flag_rounded,
+                    isComplete ? Icons.check_rounded : Icons.flag_rounded,
                     size: 18,
-                    color: isComplete
-                        ? HonestDonePalette.black
-                        : HonestDonePalette.amber,
+                    color: isComplete ? HonestDonePalette.black : p.amber,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -261,7 +249,7 @@ class _GoalCard extends StatelessWidget {
                     goal.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _t(17, FontWeight.w800, _ink),
+                    style: _t(17, FontWeight.w800, p.ink),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -271,9 +259,7 @@ class _GoalCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: isComplete
-                        ? HonestDonePalette.black
-                        : HonestDonePalette.amberSoft,
+                    color: isComplete ? p.amber : p.amberSoft,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -281,9 +267,7 @@ class _GoalCard extends StatelessWidget {
                     style: _t(
                       12,
                       FontWeight.w800,
-                      isComplete
-                          ? HonestDonePalette.amber
-                          : HonestDonePalette.amberDeep,
+                      isComplete ? HonestDonePalette.black : p.amberDeep,
                     ),
                   ),
                 ),
@@ -295,7 +279,7 @@ class _GoalCard extends StatelessWidget {
                 goal.description,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: _t(13, FontWeight.w400, _muted, h: 1.45),
+                style: _t(13, FontWeight.w400, p.muted, h: 1.45),
               ),
             ],
             const SizedBox(height: 14),
@@ -304,10 +288,8 @@ class _GoalCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progressValue,
                 minHeight: 6,
-                backgroundColor: _track,
-                valueColor: AlwaysStoppedAnimation(
-                  isComplete ? HonestDonePalette.black : HonestDonePalette.amber,
-                ),
+                backgroundColor: p.track,
+                valueColor: AlwaysStoppedAnimation(p.amber),
               ),
             ),
             const SizedBox(height: 12),
@@ -319,19 +301,19 @@ class _GoalCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: HonestDonePalette.surfaceMuted,
+                    color: p.surfaceMuted,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '${goal.completedTaskCount}/${goal.taskCount} tasks',
-                    style: _t(11, FontWeight.w700, _ink),
+                    style: _t(11, FontWeight.w700, p.ink),
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(
+                Icon(
                   Icons.calendar_today_outlined,
                   size: 12,
-                  color: _faint,
+                  color: p.faint,
                 ),
                 const SizedBox(width: 5),
                 Expanded(
@@ -339,13 +321,13 @@ class _GoalCard extends StatelessWidget {
                     'Due ${_date(goal.targetDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _t(11, FontWeight.w600, _faint),
+                    style: _t(11, FontWeight.w600, p.faint),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
                   size: 16,
-                  color: _muted,
+                  color: p.muted,
                 ),
               ],
             ),
@@ -364,24 +346,30 @@ class _MomentumCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: HonestDonePalette.black,
+        color: p.heroCard,
         borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26111111),
-            blurRadius: 14,
-            offset: Offset(0, 6),
-          ),
-        ],
+        border: p.isDark ? Border.all(color: p.heroBorder) : null,
+        boxShadow: p.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x26111111),
+                  blurRadius: 14,
+                  offset: Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         children: [
-          Text('Momentum is Building!',
-              textAlign: TextAlign.center,
-              style: _t(20, FontWeight.w800, Colors.white)),
+          Text(
+            'Momentum is Building!',
+            textAlign: TextAlign.center,
+            style: _t(20, FontWeight.w800, Colors.white),
+          ),
           const SizedBox(height: 8),
           Text(
             'You have completed $milestones milestone${milestones == 1 ? '' : 's'} this\nweek. Consistency is your superpower.',
@@ -394,25 +382,24 @@ class _MomentumCard extends StatelessWidget {
             height: 104,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: HonestDonePalette.amber.withValues(alpha: 0.14),
-              border: Border.all(
-                  color: HonestDonePalette.amber, width: 2),
+              color: p.amber.withValues(alpha: 0.14),
+              border: Border.all(color: p.amber, width: 2),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('$active',
-                    style: _t(38, FontWeight.w800, HonestDonePalette.amber)),
-                Text('ACTIVE\nGOALS',
-                    textAlign: TextAlign.center,
-                    style: _t(8, FontWeight.w700, Colors.white70,
-                        h: 1.3, ls: 1.2)),
-                ],
-              ),
+                Text('$active', style: _t(38, FontWeight.w800, p.amber)),
+                Text(
+                  'ACTIVE\nGOALS',
+                  textAlign: TextAlign.center,
+                  style: _t(8, FontWeight.w700, Colors.white70,
+                      h: 1.3, ls: 1.2),
+                ),
+              ],
             ),
-          ],
-        ),
-      );
-
+          ),
+        ],
+      ),
+    );
   }
 }

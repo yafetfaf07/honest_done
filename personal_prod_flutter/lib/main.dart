@@ -14,6 +14,7 @@ import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/reminders_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
+import 'package:personal_prod/state/theme_provider.dart';
 import 'package:personal_prod/theme/app_theme.dart';
 import 'package:personal_prod/theme/colors.dart';
 
@@ -96,22 +97,26 @@ class FinchApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => RemindersProvider(realtime: realtime),
         ),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()..load()),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Honest Done',
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: ThemeMode.light,
-        builder: (context, child) {
-          // Keep the session gate above the theme's brightness: the splash
-          // screen must follow the system theme in both modes.
-          return ColoredBox(
-            color: context.colors.bgPage,
-            child: child ?? const SizedBox.shrink(),
+      child: Builder(
+        builder: (context) {
+          final themeMode = context.watch<ThemeProvider>().mode;
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'Honest Done',
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: themeMode,
+            builder: (context, child) {
+              return ColoredBox(
+                color: context.colors.bgPage,
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+            home: const SessionCoordinator(child: AuthGate()),
           );
         },
-        home: const SessionCoordinator(child: AuthGate()),
       ),
     );
   }

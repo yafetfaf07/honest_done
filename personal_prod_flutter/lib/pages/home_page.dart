@@ -10,6 +10,7 @@ import 'package:personal_prod/pages/goals_page.dart';
 import 'package:personal_prod/pages/profile_page.dart';
 import 'package:personal_prod/pages/stats_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
+import 'package:personal_prod/theme/colors.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -81,21 +82,10 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Scaffold(
-      backgroundColor: HonestDonePalette.bg,
-      // Home, Goals, and Insights draw their own Honest Done headers.
-      appBar: _selectedIndex < 3
-          ? null
-          : AppBar(
-              title: Text(
-                _navItems[_selectedIndex].label,
-                style: GoogleFonts.outfit(
-                  fontWeight: FontWeight.w800,
-                  color: HonestDonePalette.black,
-                ),
-              ),
-              leading: const SizedBox.shrink(),
-            ),
+      backgroundColor: colors.bgPage,
       floatingActionButton: PressScale(
         onTap: _openCreateGoal,
         pressedScale: 0.91,
@@ -191,8 +181,10 @@ class _HonestDoneNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ColoredBox(
-      color: HonestDonePalette.bg,
+      color: colors.bgPage,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -201,8 +193,11 @@ class _HonestDoneNavBar extends StatelessWidget {
             height: 64,
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: HonestDonePalette.black,
+              color: isDark ? const Color(0xFF18181B) : HonestDonePalette.black,
               borderRadius: BorderRadius.circular(14),
+              border: isDark
+                  ? Border.all(color: const Color(0xFF2E2E33))
+                  : null,
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x2B111111),

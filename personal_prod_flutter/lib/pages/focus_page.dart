@@ -254,8 +254,10 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         ? '${insights.deepWorkPct}%'
         : '—';
 
+    final p = context.hd;
+
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -271,12 +273,12 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                     const SizedBox(height: 16),
                     Text(title,
                         textAlign: TextAlign.center,
-                        style: _t(24, FontWeight.w800, _ink)),
+                        style: _t(24, FontWeight.w800, p.ink)),
                     const SizedBox(height: 8),
                     Text(
                       '"The secret of getting ahead is getting\nstarted."',
                       textAlign: TextAlign.center,
-                      style: _t(13, FontWeight.w400, _faint, h: 1.4)
+                      style: _t(13, FontWeight.w400, p.faint, h: 1.4)
                           .copyWith(fontStyle: FontStyle.italic),
                     ),
                     const SizedBox(height: 22),
@@ -285,16 +287,16 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                         width: 250,
                         height: 250,
                         child: CustomPaint(
-                          painter: _RingPainter(progress),
+                          painter: _RingPainter(progress, p.track, p.amber),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(_fmt(_remaining),
-                                    style: _t(52, FontWeight.w800, _ink)),
+                                    style: _t(52, FontWeight.w800, p.ink)),
                                 const SizedBox(height: 4),
                                 Text('MINUTES REMAINING',
-                                    style: _t(10, FontWeight.w700, _greenDeep,
+                                    style: _t(10, FontWeight.w700, p.amberDeep,
                                         ls: 1.6)),
                               ],
                             ),
@@ -306,8 +308,8 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Progress', style: _t(13, FontWeight.w600, _ink)),
-                        Text('$pct%', style: _t(13, FontWeight.w800, _greenDeep)),
+                        Text('Progress', style: _t(13, FontWeight.w600, p.ink)),
+                        Text('$pct%', style: _t(13, FontWeight.w800, p.amberDeep)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -316,8 +318,8 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 7,
-                        backgroundColor: const Color(0xFFE0E7FF),
-                        valueColor: const AlwaysStoppedAnimation(_green),
+                        backgroundColor: p.track,
+                        valueColor: AlwaysStoppedAnimation(p.amber),
                       ),
                     ),
                     const SizedBox(height: 22),
@@ -332,10 +334,10 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                       height: 52,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: _greenDeep,
-                          foregroundColor: Colors.white,
+                          backgroundColor: p.amber,
+                          foregroundColor: HonestDonePalette.black,
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                         onPressed:
                             _busy || _state == FocusState.idle ? null : _finish,
@@ -398,6 +400,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final canPop = Navigator.of(context).canPop();
     return Row(
       children: [
@@ -408,14 +411,14 @@ class _Header extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: HonestDonePalette.surfaceMuted,
+                color: p.surfaceMuted,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: HonestDonePalette.border),
+                border: Border.all(color: p.border),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_back_rounded,
                 size: 19,
-                color: HonestDonePalette.black,
+                color: p.ink,
               ),
             ),
           ),
@@ -433,6 +436,7 @@ class _StateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final label = switch (state) {
       FocusState.idle => 'READY',
       FocusState.running => 'FOCUSING',
@@ -442,9 +446,9 @@ class _StateChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: p.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -454,11 +458,11 @@ class _StateChip extends StatelessWidget {
             height: 6,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: state == FocusState.running ? _greenDeep : _faint,
+              color: state == FocusState.running ? p.amber : p.faint,
             ),
           ),
           const SizedBox(width: 8),
-          Text(label, style: _t(10, FontWeight.w700, _muted, ls: 1.4)),
+          Text(label, style: _t(10, FontWeight.w700, p.muted, ls: 1.4)),
         ],
       ),
     );
@@ -480,6 +484,7 @@ class _PrimaryAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final running = state == FocusState.running;
     final label = switch (state) {
       FocusState.idle => 'START',
@@ -491,16 +496,16 @@ class _PrimaryAction extends StatelessWidget {
       height: 52,
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: _ink,
-          side: const BorderSide(color: _border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          backgroundColor: p.card,
+          foregroundColor: p.ink,
+          side: BorderSide(color: p.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         onPressed: busy ? null : (running ? onPause : onStart),
         icon: Icon(
             running ? Icons.pause_circle_outline : Icons.play_circle_outline,
             size: 18),
-        label: Text(label, style: _t(13, FontWeight.w800, _ink, ls: 1)),
+        label: Text(label, style: _t(13, FontWeight.w800, p.ink, ls: 1)),
       ),
     );
   }
@@ -515,18 +520,19 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: BoxDecoration(
-        color: tint ?? Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: tint == null ? _border : Colors.transparent),
+        color: p.isDark ? p.card : (tint ?? p.card),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         children: [
-          Text(value, style: _t(18, FontWeight.w800, _ink)),
+          Text(value, style: _t(18, FontWeight.w800, p.ink)),
           const SizedBox(height: 4),
-          Text(label, style: _t(9, FontWeight.w700, _faint, ls: 1.2)),
+          Text(label, style: _t(9, FontWeight.w700, p.faint, ls: 1.2)),
         ],
       ),
     );
@@ -539,22 +545,23 @@ class _NowPlaying extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         children: [
           Container(
             width: 32,
             height: 32,
-            decoration: const BoxDecoration(
-                color: Color(0xFFE5E7FB), shape: BoxShape.circle),
-            child: const Icon(Icons.headphones, size: 16, color: _greenDeep),
+            decoration: BoxDecoration(
+                color: p.amberSoft, shape: BoxShape.circle),
+            child: Icon(Icons.headphones, size: 16, color: p.amberDeep),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -562,17 +569,17 @@ class _NowPlaying extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('NOW PLAYING',
-                    style: _t(8, FontWeight.w700, _faint, ls: 1.2)),
+                    style: _t(8, FontWeight.w700, p.faint, ls: 1.2)),
                 Text('Learning $title',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _t(13, FontWeight.w800, _ink)),
+                    style: _t(13, FontWeight.w800, p.ink)),
               ],
             ),
           ),
-          const Icon(Icons.music_note, size: 18, color: _ink),
+          Icon(Icons.music_note, size: 18, color: p.ink),
           const SizedBox(width: 14),
-          const Icon(Icons.settings, size: 18, color: _ink),
+          Icon(Icons.settings, size: 18, color: p.ink),
           const SizedBox(width: 4),
         ],
       ),
@@ -581,8 +588,10 @@ class _NowPlaying extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.progress);
+  _RingPainter(this.progress, this.trackColor, this.accentColor);
   final double progress;
+  final Color trackColor;
+  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -596,7 +605,7 @@ class _RingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = w
-        ..color = const Color(0xFFE0E7FF),
+        ..color = trackColor,
     );
     canvas.drawArc(
       rect,
@@ -607,10 +616,13 @@ class _RingPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = w
         ..strokeCap = StrokeCap.round
-        ..color = _green,
+        ..color = accentColor,
     );
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.progress != progress;
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress ||
+      old.trackColor != trackColor ||
+      old.accentColor != accentColor;
 }

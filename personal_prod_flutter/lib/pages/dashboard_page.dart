@@ -14,8 +14,6 @@ import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
-typedef _P = HonestDonePalette;
-
 TextStyle _t(double size, FontWeight w, Color c, {double? ls, double? h}) =>
     GoogleFonts.outfit(
       fontSize: size,
@@ -25,13 +23,19 @@ TextStyle _t(double size, FontWeight w, Color c, {double? ls, double? h}) =>
       height: h,
     );
 
-BoxDecoration _card() => BoxDecoration(
-  color: _P.card,
+BoxDecoration _card(HonestDoneThemeColors p) => BoxDecoration(
+  color: p.card,
   borderRadius: BorderRadius.circular(14),
-  border: Border.all(color: _P.border),
-  boxShadow: const [
-    BoxShadow(color: Color(0x0A111111), blurRadius: 12, offset: Offset(0, 3)),
-  ],
+  border: Border.all(color: p.border),
+  boxShadow: p.isDark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color(0x0A111111),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
 );
 
 class DashboardPage extends StatelessWidget {
@@ -41,6 +45,7 @@ class DashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final tasks = context.watch<TasksProvider>();
     final goals = context.watch<GoalsProvider>();
     final insights = context.watch<InsightsProvider>();
@@ -53,7 +58,7 @@ class DashboardPage extends StatelessWidget {
 
     return ColoredBox(
       key: const ValueKey('home-dashboard'),
-      color: _P.bg,
+      color: p.bg,
       child: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -65,12 +70,12 @@ class DashboardPage extends StatelessWidget {
               const SizedBox(height: 18),
               Text(
                 name.isEmpty ? _greeting() : '${_greeting()}, $name',
-                style: _t(25, FontWeight.w800, _P.black, h: 1.15, ls: -0.4),
+                style: _t(25, FontWeight.w800, p.ink, h: 1.15, ls: -0.4),
               ),
               const SizedBox(height: 4),
               Text(
                 'Stay honest with your time and finish what matters.',
-                style: _t(13, FontWeight.w400, _P.muted),
+                style: _t(13, FontWeight.w400, p.muted),
               ),
               const SizedBox(height: 18),
               IntrinsicHeight(
@@ -134,6 +139,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Row(
       children: [
         const HonestDoneBrand(),
@@ -146,28 +152,34 @@ class _Header extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: _P.black,
+              color: p.isDark ? p.amber : HonestDonePalette.black,
               borderRadius: BorderRadius.circular(10),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1F111111),
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
-                ),
-              ],
+              boxShadow: p.isDark
+                  ? const []
+                  : const [
+                      BoxShadow(
+                        color: Color(0x1F111111),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.play_arrow_rounded,
                   size: 16,
-                  color: _P.amber,
+                  color: p.isDark ? HonestDonePalette.black : p.amber,
                 ),
                 const SizedBox(width: 4),
                 Text(
                   'Focus',
-                  style: _t(12, FontWeight.w800, Colors.white),
+                  style: _t(
+                    12,
+                    FontWeight.w800,
+                    p.isDark ? HonestDonePalette.black : Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -193,21 +205,25 @@ class _TotalFocusTimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final formatted = _formatFocusDuration(totalSeconds);
     final isUp = weekOverWeekPct >= 0;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _P.black,
+        color: p.heroCard,
         borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26111111),
-            blurRadius: 14,
-            offset: Offset(0, 6),
-          ),
-        ],
+        border: p.isDark ? Border.all(color: p.heroBorder) : null,
+        boxShadow: p.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x26111111),
+                  blurRadius: 14,
+                  offset: Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,13 +235,13 @@ class _TotalFocusTimeCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: _P.amber,
+                  color: p.amber,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   Icons.schedule_rounded,
                   size: 16,
-                  color: _P.black,
+                  color: HonestDonePalette.black,
                 ),
               ),
               const SizedBox(width: 8),
@@ -234,19 +250,20 @@ class _TotalFocusTimeCard extends StatelessWidget {
                   'FOCUS TIME',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _t(10, FontWeight.w700, _P.faint, ls: 0.9),
+                  style: _t(10, FontWeight.w700, HonestDonePalette.faint,
+                      ls: 0.9),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
           if (loading)
-            const SizedBox(
+            SizedBox(
               height: 26,
               width: 26,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: _P.amber,
+                color: p.amber,
               ),
             )
           else
@@ -257,7 +274,10 @@ class _TotalFocusTimeCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text('This week', style: _t(11, FontWeight.w500, _P.faint)),
+              Text(
+                'This week',
+                style: _t(11, FontWeight.w500, HonestDonePalette.faint),
+              ),
               if (hasPreviousWeek) ...[
                 const SizedBox(width: 6),
                 Container(
@@ -267,7 +287,7 @@ class _TotalFocusTimeCard extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: isUp
-                        ? _P.amber.withValues(alpha: 0.2)
+                        ? p.amber.withValues(alpha: 0.2)
                         : Colors.white.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -276,7 +296,7 @@ class _TotalFocusTimeCard extends StatelessWidget {
                     style: _t(
                       10,
                       FontWeight.w700,
-                      isUp ? _P.amber : _P.faint,
+                      isUp ? p.amber : HonestDonePalette.faint,
                     ),
                   ),
                 ),
@@ -313,16 +333,17 @@ class _FocusScoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _card(),
+      decoration: _card(p),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             'HONEST SCORE',
-            style: _t(10, FontWeight.w700, _P.muted, ls: 0.9),
+            style: _t(10, FontWeight.w700, p.muted, ls: 0.9),
           ),
           const SizedBox(height: 10),
           Row(
@@ -331,11 +352,11 @@ class _FocusScoreCard extends StatelessWidget {
                 width: 54,
                 height: 54,
                 child: CustomPaint(
-                  painter: _RingPainter(score / 100),
+                  painter: _RingPainter(score / 100, p.track, p.amber),
                   child: Center(
                     child: Text(
                       '$score%',
-                      style: _t(13, FontWeight.w800, _P.black),
+                      style: _t(13, FontWeight.w800, p.ink),
                     ),
                   ),
                 ),
@@ -347,11 +368,11 @@ class _FocusScoreCard extends StatelessWidget {
                   children: [
                     Text(
                       '$completed/$total',
-                      style: _t(17, FontWeight.w800, _P.black),
+                      style: _t(17, FontWeight.w800, p.ink),
                     ),
                     Text(
                       'tasks done',
-                      style: _t(11, FontWeight.w500, _P.muted),
+                      style: _t(11, FontWeight.w500, p.muted),
                     ),
                   ],
                 ),
@@ -365,8 +386,10 @@ class _FocusScoreCard extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.value);
+  _RingPainter(this.value, this.trackColor, this.accentColor);
   final double value;
+  final Color trackColor;
+  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -376,18 +399,21 @@ class _RingPainter extends CustomPainter {
     final base = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = _P.track;
+      ..color = trackColor;
     final fg = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = _P.amber;
+      ..color = accentColor;
     canvas.drawArc(arc, 0, math.pi * 2, false, base);
     canvas.drawArc(arc, -math.pi / 2, math.pi * 2 * value, false, fg);
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.value != value;
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value ||
+      old.trackColor != trackColor ||
+      old.accentColor != accentColor;
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -396,7 +422,7 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(text, style: _t(10, FontWeight.w700, _P.muted, ls: 1));
+      Text(text, style: _t(10, FontWeight.w700, context.hd.muted, ls: 1));
 }
 
 class _TodayTasksCard extends StatefulWidget {
@@ -420,6 +446,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final list =
         widget.tasks.tasks.where((t) {
           final at = t.scheduleTime.toLocal();
@@ -431,7 +458,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _card(),
+      decoration: _card(p),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -445,7 +472,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
                   const SizedBox(height: 2),
                   Text(
                     _monthLabel(_selectedDate),
-                    style: _t(16, FontWeight.w800, _P.black),
+                    style: _t(16, FontWeight.w800, p.ink),
                   ),
                 ],
               ),
@@ -457,13 +484,13 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
                     child: Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: _P.surfaceMuted,
+                        color: p.surfaceMuted,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.calendar_month_outlined,
                         size: 18,
-                        color: _P.black,
+                        color: p.ink,
                       ),
                     ),
                   ),
@@ -478,12 +505,12 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: _P.surfaceMuted,
+                        color: p.surfaceMuted,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         'View all',
-                        style: _t(12, FontWeight.w700, _P.black),
+                        style: _t(12, FontWeight.w700, p.ink),
                       ),
                     ),
                   ),
@@ -523,19 +550,19 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
           const SizedBox(height: 14),
           Text(
             _selectedDateLabel(_selectedDate),
-            style: _t(13, FontWeight.w700, _P.black),
+            style: _t(13, FontWeight.w700, p.ink),
           ),
           const SizedBox(height: 8),
           if (widget.tasks.isInitialLoad)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.all(8),
+                padding: const EdgeInsets.all(8),
                 child: SizedBox(
                   width: 20,
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: _P.amber,
+                    color: p.amber,
                   ),
                 ),
               ),
@@ -545,7 +572,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
                 'No tasks scheduled for this day.',
-                style: _t(13, FontWeight.w400, _P.muted),
+                style: _t(13, FontWeight.w400, p.muted),
               ),
             )
           else
@@ -605,7 +632,7 @@ class _CalendarArrow extends StatelessWidget {
     visualDensity: VisualDensity.compact,
     tooltip: tooltip,
     onPressed: onTap,
-    icon: Icon(icon, size: 20, color: _P.muted),
+    icon: Icon(icon, size: 20, color: context.hd.muted),
   );
 }
 
@@ -624,6 +651,9 @@ class _CalendarDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
+    final selectedBg = p.isDark ? p.amber : HonestDonePalette.black;
+    final selectedFg = p.isDark ? HonestDonePalette.black : Colors.white;
     return Semantics(
       button: true,
       selected: selected,
@@ -638,11 +668,7 @@ class _CalendarDay extends StatelessWidget {
             children: [
               Text(
                 _weekdayShort(date.weekday),
-                style: _t(
-                  10,
-                  FontWeight.w600,
-                  selected ? _P.black : _P.muted,
-                ),
+                style: _t(10, FontWeight.w600, selected ? p.ink : p.muted),
               ),
               const SizedBox(height: 5),
               AnimatedContainer(
@@ -652,16 +678,12 @@ class _CalendarDay extends StatelessWidget {
                 height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? _P.black : Colors.transparent,
+                  color: selected ? selectedBg : Colors.transparent,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
                   '${date.day}',
-                  style: _t(
-                    12,
-                    FontWeight.w700,
-                    selected ? Colors.white : _P.black,
-                  ),
+                  style: _t(12, FontWeight.w700, selected ? selectedFg : p.ink),
                 ),
               ),
               const SizedBox(height: 4),
@@ -670,7 +692,7 @@ class _CalendarDay extends StatelessWidget {
                 height: 5,
                 decoration: BoxDecoration(
                   color: hasTasks
-                      ? (selected ? _P.amber : _P.amberDeep)
+                      ? (selected ? p.amber : p.amberDeep)
                       : Colors.transparent,
                   shape: BoxShape.circle,
                 ),
@@ -690,6 +712,7 @@ class _TaskRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final done = task.isCompleted;
     final locked = !done && isFutureTask(task);
     final at = task.scheduleTime.toLocal();
@@ -704,9 +727,9 @@ class _TaskRow extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: (done || locked) ? _P.surfaceMuted : Colors.white,
+          color: (done || locked) ? p.surfaceMuted : p.card,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: _P.border),
+          border: Border.all(color: p.border),
         ),
         child: Row(
           children: [
@@ -716,19 +739,23 @@ class _TaskRow extends StatelessWidget {
               height: 20,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
-                color: done ? _P.amber : Colors.transparent,
+                color: done ? p.amber : Colors.transparent,
                 border: Border.all(
-                  color: done ? _P.amber : (locked ? _P.border : _P.faint),
+                  color: done ? p.amber : (locked ? p.border : p.faint),
                   width: 1.8,
                 ),
               ),
               child: done
-                  ? const Icon(Icons.check_rounded, size: 14, color: _P.black)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: HonestDonePalette.black,
+                    )
                   : locked
-                      ? const Icon(
+                      ? Icon(
                           Icons.lock_outline_rounded,
                           size: 12,
-                          color: _P.faint,
+                          color: p.faint,
                         )
                       : null,
             ),
@@ -744,7 +771,7 @@ class _TaskRow extends StatelessWidget {
                     style: _t(
                       13,
                       FontWeight.w600,
-                      (done || locked) ? _P.faint : _P.black,
+                      (done || locked) ? p.faint : p.ink,
                     ).copyWith(
                       decoration: done
                           ? TextDecoration.lineThrough
@@ -757,7 +784,7 @@ class _TaskRow extends StatelessWidget {
                       task.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: _t(11, FontWeight.w400, _P.muted),
+                      style: _t(11, FontWeight.w400, p.muted),
                     ),
                   ],
                 ],
@@ -773,7 +800,7 @@ class _TaskRow extends StatelessWidget {
               style: _t(
                 12,
                 FontWeight.w600,
-                done ? _P.amberDeep : (locked ? _P.faint : _P.muted),
+                done ? p.amberDeep : (locked ? p.faint : p.muted),
               ),
             ),
           ],
@@ -825,6 +852,7 @@ class _ActiveGoalsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final today = _day(DateTime.now());
     final list = goals.goals
         .where((g) => !_day(g.targetDate.toLocal()).isBefore(today))
@@ -832,7 +860,7 @@ class _ActiveGoalsCard extends StatelessWidget {
         .toList();
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _card(),
+      decoration: _card(p),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -849,12 +877,12 @@ class _ActiveGoalsCard extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: _P.surfaceMuted,
+                      color: p.surfaceMuted,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       'See all',
-                      style: _t(12, FontWeight.w700, _P.black),
+                      style: _t(12, FontWeight.w700, p.ink),
                     ),
                   ),
                 ),
@@ -864,7 +892,7 @@ class _ActiveGoalsCard extends StatelessWidget {
           if (list.isEmpty)
             Text(
               'No active goals yet. Tap + New Goal to start.',
-              style: _t(13, FontWeight.w400, _P.muted),
+              style: _t(13, FontWeight.w400, p.muted),
             )
           else
             for (var i = 0; i < list.length; i++) ...[
@@ -883,6 +911,7 @@ class _GoalRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Column(
       children: [
         Row(
@@ -892,12 +921,12 @@ class _GoalRow extends StatelessWidget {
                 goal.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _t(13, FontWeight.w700, _P.black),
+                style: _t(13, FontWeight.w700, p.ink),
               ),
             ),
             Text(
               '${goal.completedTaskCount}/${goal.taskCount} tasks',
-              style: _t(11, FontWeight.w700, _P.amberDeep),
+              style: _t(11, FontWeight.w700, p.amberDeep),
             ),
           ],
         ),
@@ -907,8 +936,8 @@ class _GoalRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: (goal.progress / 100).clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: _P.track,
-            valueColor: const AlwaysStoppedAnimation(_P.black),
+            backgroundColor: p.track,
+            valueColor: AlwaysStoppedAnimation(p.isDark ? p.amber : p.ink),
           ),
         ),
       ],
@@ -922,6 +951,7 @@ class _WeeklyChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final now = DateTime.now();
     final monday = _day(now).subtract(Duration(days: now.weekday - 1));
     const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -937,7 +967,7 @@ class _WeeklyChartCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _card(),
+      decoration: _card(p),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -963,10 +993,10 @@ class _WeeklyChartCard extends StatelessWidget {
                                 width: 16,
                                 decoration: BoxDecoration(
                                   color: i == now.weekday - 1
-                                      ? _P.amber
+                                      ? p.amber
                                       : (counts[i] == 0
-                                          ? _P.track
-                                          : _P.charcoal),
+                                          ? p.track
+                                          : p.inkSoft),
                                   borderRadius: BorderRadius.circular(5),
                                 ),
                               ),
@@ -979,7 +1009,7 @@ class _WeeklyChartCard extends StatelessWidget {
                           style: _t(
                             11,
                             FontWeight.w700,
-                            i == now.weekday - 1 ? _P.black : _P.muted,
+                            i == now.weekday - 1 ? p.ink : p.muted,
                           ),
                         ),
                       ],

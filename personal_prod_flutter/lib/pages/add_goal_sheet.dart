@@ -36,11 +36,12 @@ class AddGoalSheet extends StatefulWidget {
   const AddGoalSheet({super.key});
 
   static Future<bool?> show(BuildContext context) {
+    final p = context.hd;
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: _bg,
+      backgroundColor: p.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -98,13 +99,23 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
     setState(() => _step = 1);
   }
 
+  static const _maxFileBytes = 10 * 1024 * 1024;
+
   Future<void> _pickFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['pdf', 'doc', 'docx', 'txt', 'png', 'jpg', 'jpeg'],
+      allowedExtensions: const ['pdf', 'docx'],
     );
     if (result == null || result.files.isEmpty) return;
-    setState(() => _file = result.files.first);
+    final picked = result.files.first;
+    if (picked.size > _maxFileBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File must be 10 MB or smaller.')),
+      );
+      return;
+    }
+    setState(() => _file = picked);
   }
 
   Future<void> _create() async {
@@ -162,30 +173,34 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
     );
   }
 
-  InputDecoration _field(String label, {String? hint}) => InputDecoration(
-        labelText: label,
-        hintText: hint,
-        alignLabelWithHint: true,
-        filled: true,
-        fillColor: Colors.white,
-        labelStyle: _t(14, FontWeight.w500, _faint),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: _border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: _border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: _accent, width: 1.8),
-        ),
-      );
+  InputDecoration _field(BuildContext context, String label, {String? hint}) {
+    final p = context.hd;
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      alignLabelWithHint: true,
+      filled: true,
+      fillColor: p.card,
+      labelStyle: _t(14, FontWeight.w500, p.faint),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.amber, width: 1.8),
+      ),
+    );
+  }
 
   Widget _detailsStep() {
+    final p = context.hd;
     return Form(
       key: _formKey,
       child: Column(
@@ -193,18 +208,18 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Set your destination',
-              style: _t(26, FontWeight.w800, _ink, h: 1.15)),
+              style: _t(26, FontWeight.w800, p.ink, h: 1.15)),
           const SizedBox(height: 8),
           Text(
             'Clear goals are the first step to real\nmomentum. What are you getting done?',
-            style: _t(14, FontWeight.w400, _muted, h: 1.4),
+            style: _t(14, FontWeight.w400, p.muted, h: 1.4),
           ),
           const SizedBox(height: 20),
           TextFormField(
             controller: _name,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
-            decoration: _field('Goal Title'),
+            decoration: _field(context, 'Goal Title'),
             validator: (v) =>
                 (v ?? '').trim().isEmpty ? 'Give the goal a name.' : null,
           ),
@@ -213,21 +228,21 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
             controller: _description,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: _field('How will you achieve this?'),
+            decoration: _field(context, 'How will you achieve this?'),
           ),
           const SizedBox(height: 14),
           InkWell(
             onTap: _pickDate,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             child: InputDecorator(
-              decoration: _field('Target date').copyWith(
+              decoration: _field(context, 'Target date').copyWith(
                 suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
                 errorText: _dateError ? 'Pick a target date.' : null,
               ),
               child: Text(
                 _targetDate == null ? 'Select a date' : _fmt(_targetDate!),
                 style: _t(15, FontWeight.w500,
-                    _targetDate == null ? _faint : _ink),
+                    _targetDate == null ? p.faint : p.ink),
               ),
             ),
           ),
@@ -238,16 +253,23 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
               onTap: _next,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: _ink,
-                  foregroundColor: Colors.white,
+                  backgroundColor: p.isDark ? p.amber : HonestDonePalette.black,
+                  foregroundColor:
+                      p.isDark ? HonestDonePalette.black : Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: _next,
-                child: Text('Next Step',
-                    style: _t(15, FontWeight.w700, Colors.white)),
+                child: Text(
+                  'Next Step',
+                  style: _t(
+                    15,
+                    FontWeight.w700,
+                    p.isDark ? HonestDonePalette.black : Colors.white,
+                  ),
+                ),
               ),
             ),
           ),
@@ -257,40 +279,41 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
   }
 
   Widget _fileStep() {
+    final p = context.hd;
     final file = _file;
     return Column(
       key: const ValueKey('step-file'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Add your resources',
-            style: _t(26, FontWeight.w800, _ink, h: 1.15)),
+            style: _t(26, FontWeight.w800, p.ink, h: 1.15)),
         const SizedBox(height: 8),
         Text(
           'Attach a syllabus, plan or reference document for\n"${_name.text.trim()}". This step is optional.',
-          style: _t(14, FontWeight.w400, _muted, h: 1.4),
+          style: _t(14, FontWeight.w400, p.muted, h: 1.4),
         ),
         const SizedBox(height: 20),
         InkWell(
           onTap: _submitting ? null : _pickFile,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: p.card,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: _accent.withValues(alpha: 0.7), width: 1.5),
+                  color: p.amber.withValues(alpha: 0.7), width: 1.5),
             ),
             child: Column(
               children: [
-                const Icon(Icons.cloud_upload_outlined,
-                    size: 38, color: _accentDeep),
+                Icon(Icons.cloud_upload_outlined,
+                    size: 38, color: p.amberDeep),
                 const SizedBox(height: 10),
                 Text('Tap to upload a file',
-                    style: _t(15, FontWeight.w700, _ink)),
+                    style: _t(15, FontWeight.w700, p.ink)),
                 const SizedBox(height: 4),
-                Text('PDF, DOC, TXT, PNG or JPG',
-                    style: _t(12, FontWeight.w500, _faint)),
+                Text('PDF or DOCX · Max 10 MB',
+                    style: _t(12, FontWeight.w500, p.faint)),
               ],
             ),
           ),
@@ -300,14 +323,13 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: p.card,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _border),
+              border: Border.all(color: p.border),
             ),
             child: Row(
               children: [
-                const Icon(Icons.insert_drive_file_outlined,
-                    color: _accentDeep),
+                Icon(Icons.insert_drive_file_outlined, color: p.amberDeep),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -316,15 +338,15 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                       Text(file.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: _t(14, FontWeight.w700, _ink)),
+                          style: _t(14, FontWeight.w700, p.ink)),
                       Text(_size(file.size),
-                          style: _t(11, FontWeight.w500, _faint)),
+                          style: _t(11, FontWeight.w500, p.faint)),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: () => setState(() => _file = null),
-                  icon: const Icon(Icons.close, size: 20),
+                  icon: Icon(Icons.close, size: 20, color: p.ink),
                 ),
               ],
             ),
@@ -335,18 +357,21 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
           children: [
             TextButton(
               onPressed: _submitting ? null : () => setState(() => _step = 0),
-              child: Text('Back', style: _t(14, FontWeight.w700, _muted)),
+              child: Text('Back', style: _t(14, FontWeight.w700, p.muted)),
             ),
             const Spacer(),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _accent,
-                foregroundColor: _ink,
+                backgroundColor: p.amber,
+                foregroundColor: HonestDonePalette.black,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: _ink, width: 1.2),
+                  side: p.isDark
+                      ? BorderSide.none
+                      : const BorderSide(
+                          color: HonestDonePalette.black, width: 1.2),
                 ),
               ),
               onPressed: _submitting ? null : _create,
@@ -355,10 +380,10 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: _ink),
+                          strokeWidth: 2, color: HonestDonePalette.black),
                     )
                   : Text(file == null ? 'Skip & Create' : 'Create Goal',
-                      style: _t(15, FontWeight.w800, _ink)),
+                      style: _t(15, FontWeight.w800, HonestDonePalette.black)),
             ),
           ],
         ),
@@ -389,13 +414,14 @@ class _StepBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final pct = (((step + 1) / total) * 100).round();
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        color: p.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         children: [
@@ -403,8 +429,8 @@ class _StepBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Step ${step + 1} of $total',
-                  style: _t(12, FontWeight.w800, _ink)),
-              Text('$pct% Complete', style: _t(12, FontWeight.w800, _ink)),
+                  style: _t(12, FontWeight.w800, p.ink)),
+              Text('$pct% Complete', style: _t(12, FontWeight.w800, p.ink)),
             ],
           ),
           const SizedBox(height: 10),
@@ -413,8 +439,8 @@ class _StepBar extends StatelessWidget {
             child: LinearProgressIndicator(
               value: (step + 1) / total,
               minHeight: 6,
-              backgroundColor: HonestDonePalette.track,
-              valueColor: const AlwaysStoppedAnimation(_accent),
+              backgroundColor: p.track,
+              valueColor: AlwaysStoppedAnimation(p.amber),
             ),
           ),
         ],

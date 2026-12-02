@@ -65,15 +65,16 @@ class _StatsPageState extends State<StatsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     final provider = context.watch<InsightsProvider>();
     final data = provider.weekly;
 
     if (provider.isInitialLoad) {
-      return const ColoredBox(
-        key: ValueKey('insights-page'),
-        color: _bg,
+      return ColoredBox(
+        key: const ValueKey('insights-page'),
+        color: p.bg,
         child: Center(
-          child: CircularProgressIndicator(strokeWidth: 2, color: _greenDeep),
+          child: CircularProgressIndicator(strokeWidth: 2, color: p.amber),
         ),
       );
     }
@@ -81,7 +82,7 @@ class _StatsPageState extends State<StatsPage> {
     if (data == null && provider.error != null) {
       return ColoredBox(
         key: const ValueKey('insights-page'),
-        color: _bg,
+        color: p.bg,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -89,14 +90,17 @@ class _StatsPageState extends State<StatsPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Could not load insights',
-                    style: _t(18, FontWeight.w800, _ink)),
+                    style: _t(18, FontWeight.w800, p.ink)),
                 const SizedBox(height: 8),
                 Text(provider.error!,
                     textAlign: TextAlign.center,
-                    style: _t(13, FontWeight.w500, _muted)),
+                    style: _t(13, FontWeight.w500, p.muted)),
                 const SizedBox(height: 16),
                 FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: _greenDeep),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.amber,
+                    foregroundColor: HonestDonePalette.black,
+                  ),
                   onPressed: () => provider.refresh(),
                   child: const Text('Retry'),
                 ),
@@ -127,23 +131,23 @@ class _StatsPageState extends State<StatsPage> {
 
     return ColoredBox(
       key: const ValueKey('insights-page'),
-      color: _bg,
+      color: p.bg,
       child: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: _greenDeep,
+          color: p.amber,
           onRefresh: () => provider.refresh(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Header(streak: data?.streakDays ?? 0),
                 const SizedBox(height: 18),
-                Text('Your Insights', style: _t(26, FontWeight.w800, _ink)),
+                Text('Your Insights', style: _t(26, FontWeight.w800, p.ink)),
                 const SizedBox(height: 4),
-                Text(weekLabel, style: _t(13, FontWeight.w500, _muted)),
+                Text(weekLabel, style: _t(13, FontWeight.w500, p.muted)),
                 const SizedBox(height: 20),
                 _TotalFocusCard(
                   focusLabel: focusLabel,
@@ -219,6 +223,7 @@ class _TotalFocusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     const fallbackLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final values = List<int>.generate(
       7,
@@ -237,16 +242,18 @@ class _TotalFocusCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _cardBorder),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D0F172A),
-            blurRadius: 16,
-            offset: Offset(0, 6),
-          ),
-        ],
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.border),
+        boxShadow: p.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x0D0F172A),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         children: [
@@ -258,10 +265,10 @@ class _TotalFocusCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('TOTAL FOCUS TIME',
-                        style: _t(11, FontWeight.w700, _muted, ls: 0.8)),
+                        style: _t(11, FontWeight.w700, p.muted, ls: 0.8)),
                     const SizedBox(height: 6),
                     Text(focusLabel,
-                        style: _t(28, FontWeight.w800, _greenDeep)),
+                        style: _t(28, FontWeight.w800, p.ink)),
                   ],
                 ),
               ),
@@ -274,18 +281,17 @@ class _TotalFocusCard extends StatelessWidget {
                       Icon(
                         positive ? Icons.trending_up : Icons.trending_down,
                         size: 16,
-                        color: positive ? _greenDeep : _brown,
+                        color: p.amberDeep,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         deltaText,
-                        style: _t(13, FontWeight.w800,
-                            positive ? _greenDeep : _brown),
+                        style: _t(13, FontWeight.w800, p.amberDeep),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('vs last week', style: _t(12, FontWeight.w500, _muted)),
+                  Text('vs last week', style: _t(12, FontWeight.w500, p.muted)),
                 ],
               ),
             ],
@@ -302,10 +308,10 @@ class _TotalFocusCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Container(
-                            width: 30,
+                            width: 26,
                             decoration: BoxDecoration(
-                              color: _barTrack,
-                              borderRadius: BorderRadius.circular(15),
+                              color: p.track,
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Align(
                               alignment: Alignment.bottomCenter,
@@ -315,8 +321,8 @@ class _TotalFocusCard extends StatelessWidget {
                                     : (values[i] / peak).clamp(0.18, 1.0),
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: _green,
-                                    borderRadius: BorderRadius.circular(15),
+                                    color: p.amber,
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
                               ),
@@ -325,7 +331,7 @@ class _TotalFocusCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(labels[i],
-                            style: _t(12, FontWeight.w600, _muted)),
+                            style: _t(12, FontWeight.w600, p.muted)),
                       ],
                     ),
                   ),
@@ -442,12 +448,13 @@ class _SmartFocusWindowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
       decoration: BoxDecoration(
-        color: _peachBg,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _peachBorder),
+        color: p.amberSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.amberBorder),
       ),
       child: Column(
         children: [
@@ -455,34 +462,33 @@ class _SmartFocusWindowCard extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: _peachIcon,
-              borderRadius: BorderRadius.circular(14),
+              color: p.amber,
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.auto_awesome,
-                size: 26, color: Color(0xFF431407)),
+                size: 26, color: HonestDonePalette.black),
           ),
           const SizedBox(height: 18),
           Text('Smart Focus Window',
               textAlign: TextAlign.center,
-              style: _t(20, FontWeight.w800, _ink)),
+              style: _t(20, FontWeight.w800, p.ink)),
           const SizedBox(height: 10),
           if (windowLabel == null)
             Text(
               'Complete a few focus sessions and we will highlight your peak 2-hour window here.',
               textAlign: TextAlign.center,
-              style: _t(13, FontWeight.w500, _peachText, h: 1.55),
+              style: _t(13, FontWeight.w500, p.inkSoft, h: 1.55),
             )
           else
             Text.rich(
               TextSpan(
-                style: _t(13, FontWeight.w500, _peachText, h: 1.55),
+                style: _t(13, FontWeight.w500, p.inkSoft, h: 1.55),
                 children: [
                   const TextSpan(
                       text: 'Based on your activity, you focus best between '),
                   TextSpan(
                     text: windowLabel,
-                    style: _t(13, FontWeight.w800, const Color(0xFF431407),
-                        h: 1.55),
+                    style: _t(13, FontWeight.w800, p.ink, h: 1.55),
                   ),
                   const TextSpan(
                     text:
@@ -531,22 +537,23 @@ class _SessionQualityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F6FC),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _cardBorder),
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Session Quality', style: _t(19, FontWeight.w800, _ink)),
+              Text('Session Quality', style: _t(19, FontWeight.w800, p.ink)),
               GestureDetector(
                 onTap: () => _showInfo(context),
-                child: const Icon(Icons.info_outline, size: 20, color: _muted),
+                child: Icon(Icons.info_outline, size: 20, color: p.muted),
               ),
             ],
           ),
@@ -554,19 +561,19 @@ class _SessionQualityCard extends StatelessWidget {
           _QualityRow(
             label: 'Deep Work',
             percent: deepWorkPct,
-            color: _greenDeep,
+            color: p.amber,
           ),
           const SizedBox(height: 16),
           _QualityRow(
             label: 'Task Switching',
             percent: taskSwitchingPct,
-            color: _brown,
+            color: p.amberDeep,
           ),
           const SizedBox(height: 16),
           _QualityRow(
             label: 'Idle Time',
             percent: idleTimePct,
-            color: _muted,
+            color: p.muted,
           ),
         ],
       ),
@@ -587,12 +594,13 @@ class _QualityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.hd;
     return Column(
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: _t(13, FontWeight.w700, _ink)),
+            Text(label, style: _t(13, FontWeight.w700, p.ink)),
             Text('$percent%', style: _t(13, FontWeight.w700, color)),
           ],
         ),
@@ -602,7 +610,7 @@ class _QualityRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: (percent / 100).clamp(0.0, 1.0),
             minHeight: 7,
-            backgroundColor: _barTrack,
+            backgroundColor: p.track,
             valueColor: AlwaysStoppedAnimation(color),
           ),
         ),

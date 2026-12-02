@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -25,8 +27,11 @@ var (
 
 const (
 	openRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions"
+	// DefaultTaskModel is DeepSeek's low-cost Chinese chat model alias on
+	// OpenRouter, suited for structured JSON task and quiz generation.
+	DefaultTaskModel   = "deepseek/deepseek-chat"
 	maxMessages        = 20
-	maxMessageChars    = 8000
+	maxMessageChars    = 16000
 	maxAIResponseBytes = 1 << 20
 )
 
@@ -154,12 +159,24 @@ func (s *OpenRouterService) Chat(ctx context.Context, userID string, request Cha
 
 	response, err := s.httpClient.Do(httpRequest)
 	if err != nil {
+		log.Printf("openrouter transport error (model=%s): %v", request.Model, err)
 		return nil, ErrOpenRouterUnavailable
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		// Do not return or log upstream bodies; they can contain sensitive data.
-		return nil, ErrOpenRouterUnavailable
+		errBody, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		var upstreamErr struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(errBody, &upstreamErr)
+		msg := strings.TrimSpace(upstreamErr.Error.Message)
+		log.Printf("openrouter error (model=%s status=%d): %s", request.Model, response.StatusCode, msg)
+		if msg != "" {
+			return nil, fmt.Errorf("%w (status %d: %s)", ErrOpenRouterUnavailable, response.StatusCode, msg)
+		}
+		return nil, fmt.Errorf("%w (status %d)", ErrOpenRouterUnavailable, response.StatusCode)
 	}
 
 	limited, err := io.ReadAll(io.LimitReader(response.Body, maxAIResponseBytes+1))

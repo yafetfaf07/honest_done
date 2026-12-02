@@ -9,6 +9,7 @@ import (
 	"github.com/yafetfaf07/personal_prod.git/internal/domain/interfaces"
 	dbmodels "github.com/yafetfaf07/personal_prod.git/internal/infrastructure/database/db_models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type questionRepository struct {
@@ -45,7 +46,21 @@ func (q *questionRepository) Create(ctx context.Context, question *entities.Ques
 		}
 	}
 
-	if err := q.db.WithContext(ctx).Create(&question_db).Error; err != nil {
+	// Insert question and options with associations omitted so GORM never tries
+	// to upsert zero-value belongsTo structs (TodoTaskDB / QuestionDB), which
+	// causes foreign key constraint violations.
+	err = q.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Omit(clause.Associations).Create(&question_db).Error; err != nil {
+			return err
+		}
+		if len(question_db.QuestionOptions) > 0 {
+			if err := tx.Omit(clause.Associations).Create(&question_db.QuestionOptions).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 

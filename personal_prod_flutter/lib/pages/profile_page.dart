@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/api/api_exception.dart';
 import 'package:personal_prod/api/api_service.dart';
-import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/state/auth_provider.dart';
+import 'package:personal_prod/state/theme_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
-import 'package:personal_prod/theme/spacing.dart';
-import 'package:personal_prod/theme/surfaces.dart';
 
-/// Profile and session.
-///
-/// Was a centered placeholder with no way to sign out, so the only way back to
-/// the login screen was to kill the app.
+TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
+    GoogleFonts.outfit(
+      fontSize: size,
+      fontWeight: w,
+      color: c,
+      height: h,
+      letterSpacing: ls,
+    );
+
+/// Signed-in account profile, appearance (Light / Dark / System) switcher,
+/// OpenRouter BYOK key settings, and sign-out.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -22,7 +29,7 @@ class ProfilePage extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
         content: const Text(
-          'You will need to sign in again to see your goals.',
+          'You will need to sign in again to access your goals and tasks.',
         ),
         actions: [
           TextButton(
@@ -38,7 +45,6 @@ class ProfilePage extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
 
-    // Clears the stored tokens and flips the gate back to the login screen.
     await context.read<AuthProvider>().logout();
   }
 
@@ -47,99 +53,80 @@ class ProfilePage extends StatelessWidget {
     final colors = context.colors;
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
+    final displayName = (user?.displayName.isNotEmpty ?? false)
+        ? user!.displayName
+        : 'Signed in';
 
-    return Center(
+    return ColoredBox(
       key: const ValueKey('profile-page'),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.layoutMargin),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+      color: colors.bgPage,
+      child: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: AppSpacing.spaceXl),
-              Center(
-                child: CircleAvatar(
-                  radius: 40,
-                  backgroundColor: colors.accentSubtle,
-                  child: Text(
-                    _initials(user),
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: colors.accentText,
-                    ),
-                  ),
-                ),
+              const Row(
+                children: [
+                  HonestDoneBrand(),
+                ],
               ),
-              const SizedBox(height: AppSpacing.spaceMd),
-              Text(
-                (user?.displayName.isNotEmpty ?? false)
-                    ? user!.displayName
-                    : 'Signed in',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
-                ),
+              const SizedBox(height: 20),
+              _ProfileHeroCard(
+                initials: _initials(displayName),
+                displayName: displayName,
               ),
-              const SizedBox(height: AppSpacing.space2xl),
-              if (auth.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.spaceLg),
-                  child: Text(
-                    auth.error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: colors.dangerText),
-                  ),
+              if (auth.error != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  auth.error!,
+                  textAlign: TextAlign.center,
+                  style: _t(13, FontWeight.w600, colors.dangerText),
                 ),
-              Container(
-                decoration: BoxDecoration(
-                  color: colors.bgSurface,
-                  borderRadius: AppRadii.lgAll,
-                  boxShadow: AppShadows.cardBorder(context),
-                ),
-                child: Column(
-                  children: [
-                    _Row(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Name',
-                      value: (user?.displayName.isNotEmpty ?? false)
-                          ? user!.displayName
-                          : 'Not loaded',
-                    ),
-                    Divider(height: 1, color: colors.borderSeparator),
-                    _Row(
-                      icon: Icons.badge_outlined,
-                      label: 'User ID',
-                      value: user?.id ?? 'Not loaded',
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.spaceXl),
+              ],
+              const SizedBox(height: 16),
+              const _AppearanceCard(),
+              const SizedBox(height: 16),
               const _OpenRouterKeyCard(),
-              const SizedBox(height: AppSpacing.spaceXl),
-              OutlinedButton.icon(
-                onPressed: auth.busy ? null : () => _logout(context),
-                icon: auth.busy
-                    ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.logout),
-                label: const Text('Sign out'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.dangerText,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.spaceLg,
+              const SizedBox(height: 18),
+              PressScale(
+                onTap: auth.busy ? null : () => _logout(context),
+                pressedScale: 0.98,
+                child: Container(
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: colors.bgSurface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colors.borderDefault),
                   ),
-                  side: BorderSide(color: colors.borderDefault),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (auth.busy)
+                        SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.dangerText,
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 18,
+                          color: colors.dangerText,
+                        ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Sign out',
+                        style: _t(14, FontWeight.w700, colors.dangerText),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.spaceXl),
             ],
           ),
         ),
@@ -147,11 +134,10 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  static String _initials(UserProfile? user) {
-    final name = (user?.name ?? '').trim();
-    if (name.isEmpty) return '?';
-
-    final parts = name
+  static String _initials(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    final parts = trimmed
         .split(RegExp(r'\s+'))
         .where((p) => p.isNotEmpty)
         .toList();
@@ -160,6 +146,191 @@ class ProfilePage extends StatelessWidget {
     }
     return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
         .toUpperCase();
+  }
+}
+
+class _ProfileHeroCard extends StatelessWidget {
+  const _ProfileHeroCard({
+    required this.initials,
+    required this.displayName,
+  });
+
+  final String initials;
+  final String displayName;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF18181B) : HonestDonePalette.black,
+        borderRadius: BorderRadius.circular(14),
+        border: isDark ? Border.all(color: const Color(0xFF2E2E33)) : null,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x24111111),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: HonestDonePalette.amber,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              initials,
+              style: _t(20, FontWeight.w800, HonestDonePalette.black),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _t(21, FontWeight.w800, Colors.white, h: 1.15),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Honest Done Member',
+                  style: _t(12, FontWeight.w500, HonestDonePalette.faint),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final themeProvider = context.watch<ThemeProvider>();
+    final current = themeProvider.mode;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.borderDefault),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'APPEARANCE',
+            style: _t(10, FontWeight.w700, colors.textMuted, ls: 1.0),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Choose how Honest Done looks on your device.',
+            style: _t(13, FontWeight.w400, colors.textSecondary),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: colors.bgSunken,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                _ThemeOption(
+                  label: 'Light',
+                  icon: Icons.light_mode_rounded,
+                  selected: current == ThemeMode.light,
+                  onTap: () => themeProvider.setThemeMode(ThemeMode.light),
+                ),
+                _ThemeOption(
+                  label: 'Dark',
+                  icon: Icons.dark_mode_rounded,
+                  selected: current == ThemeMode.dark,
+                  onTap: () => themeProvider.setThemeMode(ThemeMode.dark),
+                ),
+                _ThemeOption(
+                  label: 'System',
+                  icon: Icons.brightness_auto_rounded,
+                  selected: current == ThemeMode.system,
+                  onTap: () => themeProvider.setThemeMode(ThemeMode.system),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeOption extends StatelessWidget {
+  const _ThemeOption({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Expanded(
+      child: PressScale(
+        onTap: onTap,
+        pressedScale: 0.94,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? HonestDonePalette.amber : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected
+                    ? HonestDonePalette.black
+                    : colors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: _t(
+                  12,
+                  selected ? FontWeight.w800 : FontWeight.w600,
+                  selected ? HonestDonePalette.black : colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -186,8 +357,6 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
 
   @override
   void dispose() {
-    // Do not store the provider key in preferences or retain it after leaving
-    // this screen.
     _keyController.clear();
     _keyController.dispose();
     super.dispose();
@@ -252,7 +421,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove OpenRouter key?'),
         content: const Text(
-          'AI requests will stop working until you add a key again.',
+          'AI task generation will stop working until you add a key again.',
         ),
         actions: [
           TextButton(
@@ -296,64 +465,91 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
     return Material(
       type: MaterialType.transparency,
       child: Container(
-        padding: const EdgeInsets.all(AppSpacing.spaceLg),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: colors.bgSurface,
-          borderRadius: AppRadii.lgAll,
-          boxShadow: AppShadows.cardBorder(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: colors.borderDefault),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(Icons.auto_awesome, color: colors.accentSolid),
-                const SizedBox(width: AppSpacing.spaceSm),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: colors.accentSubtle,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 18,
+                    color: colors.accentSolid,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'OpenRouter API key',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                    ),
+                    'OpenRouter API Key',
+                    style: _t(16, FontWeight.w800, colors.textPrimary),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Refresh key status',
                   onPressed: _loading || _saving ? null : _refreshStatus,
-                  icon: const Icon(Icons.refresh),
+                  icon: Icon(
+                    Icons.refresh_rounded,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
                 ),
               ],
             ),
+            const SizedBox(height: 6),
             Text(
-              'Your key is encrypted on the server and is never returned to the app. It is not saved on this device.',
-              style: TextStyle(color: colors.textSecondary, height: 1.4),
+              'Encrypted on the server and never sent back to the device.',
+              style: _t(13, FontWeight.w400, colors.textSecondary, h: 1.4),
             ),
-            const SizedBox(height: AppSpacing.spaceMd),
+            const SizedBox(height: 12),
             if (_loading)
               const LinearProgressIndicator()
             else
-              Row(
-                children: [
-                  Icon(
-                    _configured ? Icons.check_circle : Icons.info_outline,
-                    size: 18,
-                    color: _configured ? colors.successSolid : colors.textMuted,
-                  ),
-                  const SizedBox(width: AppSpacing.spaceXs),
-                  Text(
-                    _configured ? 'Key configured' : 'No key configured',
-                    style: TextStyle(
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: _configured ? colors.accentSubtle : colors.bgSunken,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _configured
+                          ? Icons.check_circle_rounded
+                          : Icons.info_outline_rounded,
+                      size: 16,
                       color: _configured
-                          ? colors.successText
+                          ? colors.accentSolid
                           : colors.textMuted,
-                      fontWeight: FontWeight.w600,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Text(
+                      _configured ? 'Key configured' : 'No key configured',
+                      style: _t(
+                        12,
+                        FontWeight.w700,
+                        _configured ? colors.accentText : colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            const SizedBox(height: AppSpacing.spaceMd),
+            const SizedBox(height: 12),
             TextField(
               controller: _keyController,
               enabled: !_saving,
@@ -366,77 +562,61 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
                 labelText: 'Paste OpenRouter key',
                 hintText: 'sk-or-…',
                 counterText: '',
-                prefixIcon: const Icon(Icons.key_outlined),
+                prefixIcon: const Icon(Icons.key_outlined, size: 20),
                 suffixIcon: IconButton(
                   tooltip: _showKey ? 'Hide key' : 'Show key',
                   onPressed: () => setState(() => _showKey = !_showKey),
                   icon: Icon(
                     _showKey ? Icons.visibility_off : Icons.visibility,
+                    size: 20,
                   ),
                 ),
               ),
             ),
             if (_error != null) ...[
-              const SizedBox(height: AppSpacing.spaceXs),
-              Text(_error!, style: TextStyle(color: colors.dangerText)),
+              const SizedBox(height: 6),
+              Text(
+                _error!,
+                style: _t(12, FontWeight.w600, colors.dangerText),
+              ),
             ],
-            const SizedBox(height: AppSpacing.spaceSm),
+            const SizedBox(height: 12),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: HonestDonePalette.amber,
+                foregroundColor: HonestDonePalette.black,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               onPressed: _saving || _loading ? null : _save,
               child: _saving
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: HonestDonePalette.black,
+                      ),
                     )
-                  : const Text('Save key'),
+                  : Text(
+                      'Save Key',
+                      style: _t(14, FontWeight.w800, HonestDonePalette.black),
+                    ),
             ),
             if (_configured) ...[
-              const SizedBox(height: AppSpacing.spaceXs),
+              const SizedBox(height: 4),
               TextButton(
                 onPressed: _saving ? null : _delete,
-                child: const Text('Remove saved key'),
+                child: Text(
+                  'Remove saved key',
+                  style: _t(13, FontWeight.w600, colors.textSecondary),
+                ),
               ),
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.value});
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.spaceLg),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: colors.textMuted),
-          const SizedBox(width: AppSpacing.spaceMd),
-          Text(label, style: TextStyle(color: colors.textSecondary)),
-          const Spacer(),
-          Flexible(
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

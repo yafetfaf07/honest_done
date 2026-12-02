@@ -2,32 +2,41 @@ package usecases
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/yafetfaf07/personal_prod.git/internal/application/dtos"
+	aiusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/ai"
 	"github.com/yafetfaf07/personal_prod.git/internal/domain/entities"
 	"github.com/yafetfaf07/personal_prod.git/internal/domain/interfaces"
 )
 
-// FixedTaskBatchSize is the number of tasks generated per call. For now the
-// batch is fixed; once the LLM integration lands it will produce the batch
-// contents and this becomes a fallback.
+// FixedTaskBatchSize is the number of tasks generated per call.
 const FixedTaskBatchSize = 5
 
 var (
 	ErrGoalTargetDateMissing = errors.New("goal has no target date, cannot generate tasks")
 	ErrGoalTargetDatePassed  = errors.New("goal target date has already passed")
 	ErrNoRoomForTasks        = errors.New("not enough days left before the goal target date to schedule the tasks")
+	ErrInvalidAIPlan         = errors.New("the AI returned an unreadable study plan; please try again")
 )
 
-// TaskGenerator produces a batch of tasks for a goal. It depends on both repos
-// because generation needs the goal's target date to clamp task end dates.
+// AIChatClient is the narrow OpenRouter contract needed for task generation.
+type AIChatClient interface {
+	Chat(ctx context.Context, userID string, request aiusecase.ChatRequest) (*aiusecase.ChatResponse, error)
+}
+
+// TaskGenerator produces a batch of tasks and quizzes for a goal and persists
+// them to Postgres.
 type TaskGenerator struct {
 	taskRep     interfaces.ITaskRepo
 	goalRep     interfaces.IGoalRepo
 	questionRep interfaces.IQuestionRepo
+	aiClient    AIChatClient
+	model       string
 }
 
 func NewTaskGenerator(taskRep interfaces.ITaskRepo, goalRep interfaces.IGoalRepo, questionRep interfaces.IQuestionRepo) *TaskGenerator {
@@ -35,13 +44,43 @@ func NewTaskGenerator(taskRep interfaces.ITaskRepo, goalRep interfaces.IGoalRepo
 		taskRep:     taskRep,
 		goalRep:     goalRep,
 		questionRep: questionRep,
+		model:       aiusecase.DefaultTaskModel,
 	}
 }
 
-// GenerateTasks creates a batch of tasks under a goal. Each task gets an end
-// date spaced one day apart, and no end date may surpass the goal's target
-// date. The batch is fixed at FixedTaskBatchSize for now; the LLM will fill
-// in real titles later.
+// WithAI configures the OpenRouter chat client and model used to generate
+// material-grounded tasks and quizzes.
+func (g *TaskGenerator) WithAI(client AIChatClient, model string) *TaskGenerator {
+	g.aiClient = client
+	if strings.TrimSpace(model) != "" {
+		g.model = strings.TrimSpace(model)
+	}
+	return g
+}
+
+type aiGeneratedPlan struct {
+	Tasks []aiGeneratedTask `json:"tasks"`
+}
+
+type aiGeneratedTask struct {
+	Title     string                `json:"title"`
+	Questions []aiGeneratedQuestion `json:"questions"`
+}
+
+type aiGeneratedQuestion struct {
+	Text    string              `json:"text"`
+	Options []aiGeneratedOption `json:"options"`
+}
+
+type aiGeneratedOption struct {
+	Text      string `json:"text"`
+	IsCorrect bool   `json:"is_correct"`
+}
+
+// GenerateTasks creates a batch of tasks (and quizzes) under a goal and saves
+// them to Postgres. When an AI client is configured, it calls the cheapest
+// Chinese model via OpenRouter using the goal details and any extracted
+// Markdown material.
 func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTasksRequest, goalId string, userId string) (*[]dtos.GetTasks, error) {
 	if goalId == "" {
 		return nil, ErrGoalIdEmpty
@@ -50,7 +89,6 @@ func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTas
 		return nil, ErrUserIdEmpty
 	}
 
-	// The goal must exist and belong to the caller before anything is written.
 	goal, err := g.goalRep.GetGoalById(ctx, goalId)
 	if err != nil {
 		if errors.Is(err, interfaces.ErrNotFound) {
@@ -64,19 +102,14 @@ func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTas
 	if goal.TargetDate.IsZero() {
 		return nil, ErrGoalTargetDateMissing
 	}
-	if goal.TargetDate.Before(time.Now()) {
+	if truncateToDay(goal.TargetDate).Before(today()) {
 		return nil, ErrGoalTargetDatePassed
 	}
 
-	// This mock keeps the batch fixed at five; request count is intentionally
-	// ignored until generated batch sizing is part of the LLM contract.
 	count := FixedTaskBatchSize
-
-	// Spread the fixed batch over the requested (or next) day through the goal
-	// deadline. Multiple tasks can share a day, but receive distinct time slots.
 	start := dto.StartDate
 	if start.IsZero() {
-		start = today().AddDate(0, 0, 1)
+		start = today()
 	}
 	start = truncateToDay(start)
 
@@ -85,25 +118,31 @@ func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTas
 		return nil, ErrNoRoomForTasks
 	}
 
-	mockTitles := []string{
-		"Map the key milestones",
-		"Study the core concepts",
-		"Practice with a focused example",
-		"Review and recall the main ideas",
-		"Apply what you learned",
+	var plan *aiGeneratedPlan
+	if g.aiClient != nil {
+		plan, err = g.generatePlanWithAI(ctx, userId, goal, dto.MaterialMarkdown, count)
+		if err != nil {
+			return nil, err
+		}
 	}
+
 	tasks := make([]*entities.Task, 0, count)
 	for i := 0; i < count; i++ {
 		dayOffset := i * daysLeft / count
 		day := start.AddDate(0, 0, dayOffset)
-		// Use distinct daily slots if the goal has fewer than five days left.
 		scheduleTime := day.Add(9*time.Hour + time.Duration(i%5)*2*time.Hour)
 		end := day.Add(24*time.Hour - time.Minute)
 		if end.After(goal.TargetDate) {
 			end = goal.TargetDate
 		}
+
+		title := fmt.Sprintf("%s: Step %d", goal.Name, i+1)
+		if plan != nil && i < len(plan.Tasks) && strings.TrimSpace(plan.Tasks[i].Title) != "" {
+			title = strings.TrimSpace(plan.Tasks[i].Title)
+		}
+
 		tasks = append(tasks, &entities.Task{
-			Title:        fmt.Sprintf("%s: %s", goal.Name, mockTitles[i%len(mockTitles)]),
+			Title:        title,
 			ScheduleTime: scheduleTime,
 			EndDate:      end,
 			GoalID:       goalId,
@@ -115,13 +154,17 @@ func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTas
 	if err != nil {
 		return nil, err
 	}
-	if err := g.seedMockQuestions(ctx, *created, goal); err != nil {
-		// Avoid returning a failed generation while leaving tasks with no quiz.
-		// DeleteById also removes any questions already created for each task.
+
+	if plan != nil {
+		err = g.saveAIQuestions(ctx, *created, plan)
+	} else {
+		err = g.seedMockQuestions(ctx, *created, goal)
+	}
+	if err != nil {
 		for _, task := range *created {
 			_ = g.taskRep.DeleteById(ctx, task.ID)
 		}
-		return nil, fmt.Errorf("create mock quiz questions: %w", err)
+		return nil, fmt.Errorf("create quiz questions: %w", err)
 	}
 
 	responses := make([]dtos.GetTasks, 0, len(*created))
@@ -131,8 +174,119 @@ func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTas
 	return &responses, nil
 }
 
-// seedMockQuestions simulates LLM quiz generation until a real provider is
-// connected. Every generated task receives three multiple-choice questions.
+func (g *TaskGenerator) generatePlanWithAI(
+	ctx context.Context,
+	userID string,
+	goal *entities.Goal,
+	materialMarkdown string,
+	count int,
+) (*aiGeneratedPlan, error) {
+	systemPrompt := fmt.Sprintf(
+		`You are a concise study-plan generator. Return ONLY valid JSON (no markdown fences, no commentary) matching:
+{"tasks":[{"title":"short actionable task","questions":[{"text":"question testing understanding","options":[{"text":"option A","is_correct":true},{"text":"option B","is_correct":false},{"text":"option C","is_correct":false}]}]}]}
+Rules:
+- Generate exactly %d progressive tasks.
+- Each task must have 3 multiple-choice questions with 3 options each and exactly 1 correct option.
+- Ground tasks and quizzes directly in the provided study material when present.`,
+		count,
+	)
+
+	var userPrompt strings.Builder
+	userPrompt.WriteString("Goal: ")
+	userPrompt.WriteString(goal.Name)
+	if strings.TrimSpace(goal.Description) != "" {
+		userPrompt.WriteString("\nDescription: ")
+		userPrompt.WriteString(strings.TrimSpace(goal.Description))
+	}
+	if strings.TrimSpace(materialMarkdown) != "" {
+		userPrompt.WriteString("\n\nStudy Material (Markdown):\n")
+		userPrompt.WriteString(strings.TrimSpace(materialMarkdown))
+	}
+
+	resp, err := g.aiClient.Chat(ctx, userID, aiusecase.ChatRequest{
+		Model: g.model,
+		Messages: []aiusecase.ChatMessage{
+			{Role: "system", Content: systemPrompt},
+			{Role: "user", Content: userPrompt.String()},
+		},
+		MaxTokens: 2800,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return parseAIPlan(resp.Content)
+}
+
+func parseAIPlan(raw string) (*aiGeneratedPlan, error) {
+	cleaned := strings.TrimSpace(raw)
+	if strings.HasPrefix(cleaned, "```") {
+		if idx := strings.Index(cleaned, "\n"); idx >= 0 {
+			cleaned = cleaned[idx+1:]
+		}
+		cleaned = strings.TrimSuffix(strings.TrimSpace(cleaned), "```")
+		cleaned = strings.TrimSpace(cleaned)
+	}
+	start := strings.IndexByte(cleaned, '{')
+	end := strings.LastIndexByte(cleaned, '}')
+	if start >= 0 && end > start {
+		cleaned = cleaned[start : end+1]
+	}
+
+	var plan aiGeneratedPlan
+	if err := json.Unmarshal([]byte(cleaned), &plan); err != nil {
+		return nil, ErrInvalidAIPlan
+	}
+	if len(plan.Tasks) == 0 {
+		return nil, ErrInvalidAIPlan
+	}
+	return &plan, nil
+}
+
+func (g *TaskGenerator) saveAIQuestions(ctx context.Context, tasks []entities.Task, plan *aiGeneratedPlan) error {
+	for i, task := range tasks {
+		if i >= len(plan.Tasks) {
+			break
+		}
+		for _, q := range plan.Tasks[i].Questions {
+			qText := strings.TrimSpace(q.Text)
+			if qText == "" || len(q.Options) < 2 {
+				continue
+			}
+			opts := make([]entities.QuestionOption, 0, len(q.Options))
+			hasCorrect := false
+			for _, opt := range q.Options {
+				optText := strings.TrimSpace(opt.Text)
+				if optText == "" {
+					continue
+				}
+				if opt.IsCorrect {
+					hasCorrect = true
+				}
+				opts = append(opts, entities.QuestionOption{
+					Text:      optText,
+					IsCorrect: opt.IsCorrect,
+				})
+			}
+			if len(opts) < 2 {
+				continue
+			}
+			if !hasCorrect {
+				opts[0].IsCorrect = true
+			}
+			entity := entities.Question{
+				Text:    qText,
+				TodoId:  task.ID,
+				Options: opts,
+			}
+			if _, err := g.questionRep.Create(ctx, &entity); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (g *TaskGenerator) seedMockQuestions(ctx context.Context, tasks []entities.Task, goal *entities.Goal) error {
 	goalTopic := goal.Name
 	if goal.Description != "" {
@@ -177,17 +331,14 @@ func (g *TaskGenerator) seedMockQuestions(ctx context.Context, tasks []entities.
 	return nil
 }
 
-// today returns the current day truncated to midnight in the local zone.
 func today() time.Time {
 	return truncateToDay(time.Now())
 }
 
-// truncateToDay strips the clock component from a timestamp.
 func truncateToDay(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
 }
 
-// toTaskResponse maps a task entity to its API shape.
 func toTaskResponse(task *entities.Task) dtos.GetTasks {
 	var end *time.Time
 	if !task.EndDate.IsZero() {

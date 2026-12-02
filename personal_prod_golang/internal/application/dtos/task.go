@@ -18,8 +18,10 @@ type CreateTask struct {
 type GenerateTasksRequest struct {
 	// Count is optional and defaults to the fixed batch size of 5.
 	Count int `json:"count"`
-	// StartDate is when the first task is scheduled. Defaults to tomorrow.
+	// StartDate is when the first task is scheduled. Defaults to today.
 	StartDate time.Time `json:"start_date"`
+	// MaterialMarkdown holds compact Markdown extracted from an uploaded PDF or DOCX.
+	MaterialMarkdown string `json:"material_markdown,omitempty"`
 }
 
 type GetTasks struct {
