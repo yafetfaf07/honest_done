@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/pages/credentials/login.dart';
 import 'package:personal_prod/pages/home_page.dart';
 import 'package:personal_prod/pages/onboard/onboard_page1.dart';
@@ -21,13 +22,19 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  /// Onboarding is shown once, before the first sign-in attempt. Set to true
-  /// for an existing user who already has a session or a cached profile.
-  bool _showOnboarding = false;
+  /// Show onboarding on cold signed-out launch and whenever the user signs out.
+  bool _showOnboarding = true;
+  AuthStatus _lastStatus = AuthStatus.unknown;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+
+    if (_lastStatus == AuthStatus.signedIn &&
+        auth.status == AuthStatus.signedOut) {
+      _showOnboarding = true;
+    }
+    _lastStatus = auth.status;
 
     return switch (auth.status) {
       AuthStatus.unknown => const _Splash(),
@@ -46,17 +53,21 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
+    return Scaffold(
+      backgroundColor: context.hd.bg,
+      body: const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.book, size: 56),
+            HonestDoneLogo(size: 56),
             SizedBox(height: 24),
             SizedBox(
               height: 24,
               width: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: HonestDonePalette.amber,
+              ),
             ),
           ],
         ),
