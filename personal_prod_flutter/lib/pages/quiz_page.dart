@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 
 /// Full-screen task verification quiz pushed when completing a task that has
@@ -108,7 +109,7 @@ class _QuizPageState extends State<QuizPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _submitted ? 'VERIFIED' : 'HONEST CHECK',
+                          _submitted ? context.s.verified : context.s.honestCheck,
                           style: _t(10, FontWeight.w700, p.amberDeep, ls: 1.0),
                         ),
                         Text(
@@ -182,7 +183,7 @@ class _QuizPageState extends State<QuizPage> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Your answers were saved. This task is now complete.',
+                              context.s.quizSavedMsg,
                               style: _t(13, FontWeight.w700, p.ink),
                             ),
                           ),
@@ -236,7 +237,7 @@ class _QuizPageState extends State<QuizPage> {
                           ),
                         )
                       : Text(
-                          _submitted ? 'Done' : 'Submit Answers',
+                          _submitted ? context.s.done : context.s.submitAnswers,
                           style: _t(
                             15,
                             FontWeight.w800,
@@ -283,7 +284,7 @@ class _QuestionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'QUESTION $index',
+            '${context.s.questionLabel} $index',
             style: GoogleFonts.outfit(
               fontSize: 10,
               fontWeight: FontWeight.w700,

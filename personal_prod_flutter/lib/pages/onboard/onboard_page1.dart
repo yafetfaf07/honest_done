@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
     GoogleFonts.outfit(
@@ -72,7 +73,25 @@ class _FirstPageState extends State<FirstPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
-    final isLast = _page == _slides.length - 1;
+    final s = context.s;
+    final slides = <_SlideCopy>[
+      _SlideCopy(
+        eyebrow: s.onboardStep1Eyebrow,
+        title: s.onboardStep1Title,
+        body: s.onboardStep1Body,
+      ),
+      _SlideCopy(
+        eyebrow: s.onboardStep2Eyebrow,
+        title: s.onboardStep2Title,
+        body: s.onboardStep2Body,
+      ),
+      _SlideCopy(
+        eyebrow: s.onboardStep3Eyebrow,
+        title: s.onboardStep3Title,
+        body: s.onboardStep3Body,
+      ),
+    ];
+    final isLast = _page == slides.length - 1;
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -97,7 +116,7 @@ class _FirstPageState extends State<FirstPage> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'Skip',
+                        s.skip,
                         style: _t(12, FontWeight.w700, p.ink),
                       ),
                     ),
@@ -108,10 +127,10 @@ class _FirstPageState extends State<FirstPage> {
               Expanded(
                 child: PageView.builder(
                   controller: _controller,
-                  itemCount: _slides.length,
+                  itemCount: slides.length,
                   onPageChanged: (index) => setState(() => _page = index),
                   itemBuilder: (context, index) {
-                    final slide = _slides[index];
+                    final slide = slides[index];
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Column(
@@ -202,7 +221,7 @@ class _FirstPageState extends State<FirstPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        isLast ? 'Get Started' : 'Next',
+                        isLast ? s.getStarted : s.next,
                         style: _t(15, FontWeight.w800, HonestDonePalette.black),
                       ),
                       const SizedBox(width: 8),
@@ -220,13 +239,13 @@ class _FirstPageState extends State<FirstPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'Already have an account? ',
+                    s.alreadyHaveAccount,
                     style: _t(13, FontWeight.w500, p.muted),
                   ),
                   PressScale(
                     onTap: widget.onGetStarted,
                     child: Text(
-                      'Log in',
+                      s.logIn,
                       style: _t(13, FontWeight.w800, p.amberDeep),
                     ),
                   ),

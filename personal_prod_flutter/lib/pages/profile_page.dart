@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:personal_prod/api/api_exception.dart';
 import 'package:personal_prod/api/api_service.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/state/auth_provider.dart';
+import 'package:personal_prod/state/locale_provider.dart';
 import 'package:personal_prod/state/theme_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
 
@@ -24,21 +26,20 @@ class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
   Future<void> _logout(BuildContext context) async {
+    final s = context.sRead;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text(
-          'You will need to sign in again to access your goals and tasks.',
-        ),
+        title: Text(s.signOutTitle),
+        content: Text(s.signOutBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Sign out'),
+            child: Text(s.signOut),
           ),
         ],
       ),
@@ -51,11 +52,12 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final s = context.s;
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
     final displayName = (user?.displayName.isNotEmpty ?? false)
         ? user!.displayName
-        : 'Signed in';
+        : 'Honest Done';
 
     return ColoredBox(
       key: const ValueKey('profile-page'),
@@ -87,6 +89,8 @@ class ProfilePage extends StatelessWidget {
               ],
               const SizedBox(height: 16),
               const _AppearanceCard(),
+              const SizedBox(height: 16),
+              const _LanguageCard(),
               const SizedBox(height: 16),
               const _OpenRouterKeyCard(),
               const SizedBox(height: 18),
@@ -120,7 +124,7 @@ class ProfilePage extends StatelessWidget {
                         ),
                       const SizedBox(width: 8),
                       Text(
-                        'Sign out',
+                        s.signOut,
                         style: _t(14, FontWeight.w700, colors.dangerText),
                       ),
                     ],
@@ -203,7 +207,7 @@ class _ProfileHeroCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Honest Done Member',
+                  context.s.honestDoneMember,
                   style: _t(12, FontWeight.w500, HonestDonePalette.faint),
                 ),
               ],
@@ -221,6 +225,7 @@ class _AppearanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final s = context.s;
     final themeProvider = context.watch<ThemeProvider>();
     final current = themeProvider.mode;
 
@@ -235,12 +240,12 @@ class _AppearanceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'APPEARANCE',
+            s.appearanceLabel,
             style: _t(10, FontWeight.w700, colors.textMuted, ls: 1.0),
           ),
           const SizedBox(height: 4),
           Text(
-            'Choose how Honest Done looks on your device.',
+            s.appearanceSub,
             style: _t(13, FontWeight.w400, colors.textSecondary),
           ),
           const SizedBox(height: 14),
@@ -253,22 +258,81 @@ class _AppearanceCard extends StatelessWidget {
             child: Row(
               children: [
                 _ThemeOption(
-                  label: 'Light',
+                  label: s.themeLight,
                   icon: Icons.light_mode_rounded,
                   selected: current == ThemeMode.light,
                   onTap: () => themeProvider.setThemeMode(ThemeMode.light),
                 ),
                 _ThemeOption(
-                  label: 'Dark',
+                  label: s.themeDark,
                   icon: Icons.dark_mode_rounded,
                   selected: current == ThemeMode.dark,
                   onTap: () => themeProvider.setThemeMode(ThemeMode.dark),
                 ),
                 _ThemeOption(
-                  label: 'System',
+                  label: s.themeSystem,
                   icon: Icons.brightness_auto_rounded,
                   selected: current == ThemeMode.system,
                   onTap: () => themeProvider.setThemeMode(ThemeMode.system),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LanguageCard extends StatelessWidget {
+  const _LanguageCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final s = context.s;
+    final localeProvider = context.watch<LocaleProvider>();
+    final current = localeProvider.language;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.borderDefault),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.languageLabel,
+            style: _t(10, FontWeight.w700, colors.textMuted, ls: 1.0),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            s.languageSub,
+            style: _t(13, FontWeight.w400, colors.textSecondary, h: 1.4),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: colors.bgSunken,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                _ThemeOption(
+                  label: 'English',
+                  icon: Icons.language_rounded,
+                  selected: current == AppLanguage.en,
+                  onTap: () => localeProvider.setLanguage(AppLanguage.en),
+                ),
+                _ThemeOption(
+                  label: 'አማርኛ',
+                  icon: Icons.translate_rounded,
+                  selected: current == AppLanguage.am,
+                  onTap: () => localeProvider.setLanguage(AppLanguage.am),
                 ),
               ],
             ),
@@ -462,6 +526,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final s = context.s;
     return Material(
       type: MaterialType.transparency,
       child: Container(
@@ -492,7 +557,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'OpenRouter API Key',
+                    s.openRouterTitle,
                     style: _t(16, FontWeight.w800, colors.textPrimary),
                   ),
                 ),
@@ -509,7 +574,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Encrypted on the server and never sent back to the device.',
+              s.openRouterSub,
               style: _t(13, FontWeight.w400, colors.textSecondary, h: 1.4),
             ),
             const SizedBox(height: 12),
@@ -539,7 +604,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      _configured ? 'Key configured' : 'No key configured',
+                      _configured ? s.keyConfigured : s.noKeyConfigured,
                       style: _t(
                         12,
                         FontWeight.w700,
@@ -559,7 +624,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
               autofillHints: const [],
               maxLength: 512,
               decoration: InputDecoration(
-                labelText: 'Paste OpenRouter key',
+                labelText: s.pasteOpenRouterKey,
                 hintText: 'sk-or-…',
                 counterText: '',
                 prefixIcon: const Icon(Icons.key_outlined, size: 20),
@@ -601,7 +666,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
                       ),
                     )
                   : Text(
-                      'Save Key',
+                      s.saveKey,
                       style: _t(14, FontWeight.w800, HonestDonePalette.black),
                     ),
             ),
@@ -610,7 +675,7 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
               TextButton(
                 onPressed: _saving ? null : _delete,
                 child: Text(
-                  'Remove saved key',
+                  s.removeSavedKey,
                   style: _t(13, FontWeight.w600, colors.textSecondary),
                 ),
               ),

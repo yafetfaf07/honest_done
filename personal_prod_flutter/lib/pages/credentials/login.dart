@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
 import 'package:personal_prod/theme/spacing.dart';
@@ -64,7 +65,7 @@ class _LoginPageState extends State<LoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Welcome back',
+                      context.s.welcomeBack,
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
@@ -73,7 +74,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: AppSpacing.spaceSm),
                     Text(
-                      'Sign in to pick up where you left off.',
+                      context.s.signInSubtitle,
                       style: TextStyle(color: colors.textSecondary),
                     ),
                     const SizedBox(height: AppSpacing.space2xl),
@@ -83,9 +84,9 @@ class _LoginPageState extends State<LoginPage> {
                       autocorrect: false,
                       autofillHints: const [AutofillHints.email],
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.mail_outline),
+                      decoration: InputDecoration(
+                        labelText: context.s.emailLabel,
+                        prefixIcon: const Icon(Icons.mail_outline),
                       ),
                       validator: (value) {
                         final text = (value ?? '').trim();
@@ -106,7 +107,7 @@ class _LoginPageState extends State<LoginPage> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: context.s.passwordLabel,
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           onPressed: () => setState(() => _obscure = !_obscure),

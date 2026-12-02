@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 
 const _bg = HonestDonePalette.bg;
@@ -207,11 +208,11 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
         key: const ValueKey('step-details'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Set your destination',
+          Text(context.s.setDestination,
               style: _t(26, FontWeight.w800, p.ink, h: 1.15)),
           const SizedBox(height: 8),
           Text(
-            'Clear goals are the first step to real\nmomentum. What are you getting done?',
+            context.s.setDestinationSub,
             style: _t(14, FontWeight.w400, p.muted, h: 1.4),
           ),
           const SizedBox(height: 20),
@@ -219,7 +220,7 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
             controller: _name,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
-            decoration: _field(context, 'Goal Title'),
+            decoration: _field(context, context.s.goalTitleField),
             validator: (v) =>
                 (v ?? '').trim().isEmpty ? 'Give the goal a name.' : null,
           ),
@@ -228,19 +229,19 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
             controller: _description,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: _field(context, 'How will you achieve this?'),
+            decoration: _field(context, context.s.goalDescField),
           ),
           const SizedBox(height: 14),
           InkWell(
             onTap: _pickDate,
             borderRadius: BorderRadius.circular(10),
             child: InputDecorator(
-              decoration: _field(context, 'Target date').copyWith(
+              decoration: _field(context, context.s.targetDateField).copyWith(
                 suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
                 errorText: _dateError ? 'Pick a target date.' : null,
               ),
               child: Text(
-                _targetDate == null ? 'Select a date' : _fmt(_targetDate!),
+                _targetDate == null ? context.s.selectDate : _fmt(_targetDate!),
                 style: _t(15, FontWeight.w500,
                     _targetDate == null ? p.faint : p.ink),
               ),
@@ -263,7 +264,7 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                 ),
                 onPressed: _next,
                 child: Text(
-                  'Next Step',
+                  context.s.nextStep,
                   style: _t(
                     15,
                     FontWeight.w700,
@@ -285,7 +286,7 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
       key: const ValueKey('step-file'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Add your resources',
+        Text(context.s.addResources,
             style: _t(26, FontWeight.w800, p.ink, h: 1.15)),
         const SizedBox(height: 8),
         Text(
@@ -309,7 +310,7 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                 Icon(Icons.cloud_upload_outlined,
                     size: 38, color: p.amberDeep),
                 const SizedBox(height: 10),
-                Text('Tap to upload a file',
+                Text(context.s.tapUploadFile,
                     style: _t(15, FontWeight.w700, p.ink)),
                 const SizedBox(height: 4),
                 Text('PDF or DOCX · Max 10 MB',
@@ -357,7 +358,7 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
           children: [
             TextButton(
               onPressed: _submitting ? null : () => setState(() => _step = 0),
-              child: Text('Back', style: _t(14, FontWeight.w700, p.muted)),
+              child: Text(context.s.back, style: _t(14, FontWeight.w700, p.muted)),
             ),
             const Spacer(),
             FilledButton(
@@ -382,7 +383,10 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: HonestDonePalette.black),
                     )
-                  : Text(file == null ? 'Skip & Create' : 'Create Goal',
+                  : Text(
+                      file == null
+                          ? context.s.skipAndCreate
+                          : context.s.createGoal,
                       style: _t(15, FontWeight.w800, HonestDonePalette.black)),
             ),
           ],
@@ -428,9 +432,10 @@ class _StepBar extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Step ${step + 1} of $total',
+              Text(context.s.stepOf(step + 1, total),
                   style: _t(12, FontWeight.w800, p.ink)),
-              Text('$pct% Complete', style: _t(12, FontWeight.w800, p.ink)),
+              Text(context.s.pctComplete(pct),
+                  style: _t(12, FontWeight.w800, p.ink)),
             ],
           ),
           const SizedBox(height: 10),

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/reminder_banner.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/pages/add_goal_sheet.dart';
 import 'package:personal_prod/pages/dashboard_page.dart';
 import 'package:personal_prod/pages/goals_page.dart';
@@ -117,7 +118,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(width: 6),
               Text(
-                'New Goal',
+                context.s.newGoal,
                 style: GoogleFonts.outfit(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -212,6 +213,12 @@ class _HonestDoneNavBar extends StatelessWidget {
                   Expanded(
                     child: _NavTabButton(
                       item: _navItems[i],
+                      label: switch (i) {
+                        0 => context.s.navHome,
+                        1 => context.s.navGoals,
+                        2 => context.s.navInsights,
+                        _ => context.s.navProfile,
+                      },
                       active: selectedIndex == i,
                       onTap: () => onSelect(i),
                     ),
@@ -228,11 +235,13 @@ class _HonestDoneNavBar extends StatelessWidget {
 class _NavTabButton extends StatelessWidget {
   const _NavTabButton({
     required this.item,
+    required this.label,
     required this.active,
     required this.onTap,
   });
 
   final _NavItem item;
+  final String label;
   final bool active;
   final VoidCallback onTap;
 
@@ -266,7 +275,7 @@ class _NavTabButton extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              item.label,
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(

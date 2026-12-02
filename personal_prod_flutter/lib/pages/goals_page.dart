@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/state_views.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/add_goal_sheet.dart';
 import 'package:personal_prod/pages/goal_detail_page.dart';
@@ -73,12 +74,14 @@ class GoalsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
+    final s = context.s;
     final goals = context.watch<GoalsProvider>();
     final tasks = context.watch<TasksProvider>().tasks;
     final name = (context.watch<AuthProvider>().user?.displayName ?? '')
         .trim()
         .split(RegExp(r'\s+'))
         .first;
+    final greeting = s.greetingForHour(DateTime.now().hour);
 
     final week = _weekCounts(tasks);
     final weekTotal = week.fold<int>(0, (a, b) => a + b);
@@ -94,9 +97,9 @@ class GoalsPage extends StatelessWidget {
           onRetry: () => goals.load(force: true),
           emptyChild: EmptyState(
             icon: Icons.track_changes,
-            title: 'No goals yet',
-            message: 'Create your first goal and start breaking it into tasks.',
-            actionLabel: 'Create a goal',
+            title: s.noGoalsTitle,
+            message: s.noGoalsMessage,
+            actionLabel: s.createAGoal,
             onAction: () => _openAdd(context),
           ),
           child: RefreshIndicator(
@@ -108,12 +111,12 @@ class GoalsPage extends StatelessWidget {
                 const _Header(),
                 const SizedBox(height: 20),
                 Text(
-                  name.isEmpty ? _greeting() : '${_greeting()}, $name',
+                  name.isEmpty ? greeting : '$greeting, $name',
                   style: _t(24, FontWeight.w800, p.ink),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Keep that momentum going. You\'re closer\nthan yesterday.',
+                  s.goalsSubtitle,
                   style: _t(14, FontWeight.w400, p.muted, h: 1.4),
                 ),
                 const SizedBox(height: 18),
@@ -305,7 +308,7 @@ class _GoalCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    '${goal.completedTaskCount}/${goal.taskCount} tasks',
+                    '${goal.completedTaskCount}/${goal.taskCount} ${context.s.tasksWord}',
                     style: _t(11, FontWeight.w700, p.ink),
                   ),
                 ),
@@ -318,7 +321,7 @@ class _GoalCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    'Due ${_date(goal.targetDate)}',
+                    '${context.s.due} ${_date(goal.targetDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _t(11, FontWeight.w600, p.faint),
@@ -366,13 +369,13 @@ class _MomentumCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Momentum is Building!',
+            context.s.momentumTitle,
             textAlign: TextAlign.center,
             style: _t(20, FontWeight.w800, Colors.white),
           ),
           const SizedBox(height: 8),
           Text(
-            'You have completed $milestones milestone${milestones == 1 ? '' : 's'} this\nweek. Consistency is your superpower.',
+            context.s.momentumSubtitle(milestones),
             textAlign: TextAlign.center,
             style: _t(13, FontWeight.w500, HonestDonePalette.faint, h: 1.45),
           ),
@@ -390,7 +393,7 @@ class _MomentumCard extends StatelessWidget {
               children: [
                 Text('$active', style: _t(38, FontWeight.w800, p.amber)),
                 Text(
-                  'ACTIVE\nGOALS',
+                  context.s.activeGoalsBadge,
                   textAlign: TextAlign.center,
                   style: _t(8, FontWeight.w700, Colors.white70,
                       h: 1.3, ls: 1.2),

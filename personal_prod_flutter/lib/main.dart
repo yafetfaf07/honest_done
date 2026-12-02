@@ -12,6 +12,7 @@ import 'package:personal_prod/services/realtime_service.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/insights_provider.dart';
+import 'package:personal_prod/state/locale_provider.dart';
 import 'package:personal_prod/state/reminders_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 import 'package:personal_prod/state/theme_provider.dart';
@@ -98,6 +99,7 @@ class FinchApp extends StatelessWidget {
           create: (_) => RemindersProvider(realtime: realtime),
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()..load()),
+        ChangeNotifierProvider(create: (_) => LocaleProvider()..load()),
       ],
       child: Builder(
         builder: (context) {

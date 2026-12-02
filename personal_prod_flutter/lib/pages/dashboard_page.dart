@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/task_actions.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/focus_page.dart';
 import 'package:personal_prod/pages/tasks_page.dart';
@@ -46,6 +47,7 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
+    final s = context.s;
     final tasks = context.watch<TasksProvider>();
     final goals = context.watch<GoalsProvider>();
     final insights = context.watch<InsightsProvider>();
@@ -55,6 +57,7 @@ class DashboardPage extends StatelessWidget {
     final completedCount = tasks.tasks.where((t) => t.isCompleted).length;
     final totalCount = tasks.tasks.length;
     final totalFocusSeconds = insights.weekly?.totalFocusSeconds ?? 0;
+    final greeting = s.greetingForHour(DateTime.now().hour);
 
     return ColoredBox(
       key: const ValueKey('home-dashboard'),
@@ -69,12 +72,12 @@ class DashboardPage extends StatelessWidget {
               const _Header(),
               const SizedBox(height: 18),
               Text(
-                name.isEmpty ? _greeting() : '${_greeting()}, $name',
+                name.isEmpty ? greeting : '$greeting, $name',
                 style: _t(25, FontWeight.w800, p.ink, h: 1.15, ls: -0.4),
               ),
               const SizedBox(height: 4),
               Text(
-                'Stay honest with your time and finish what matters.',
+                s.dashboardSubtitle,
                 style: _t(13, FontWeight.w400, p.muted),
               ),
               const SizedBox(height: 18),
@@ -174,7 +177,7 @@ class _Header extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'Focus',
+                  context.s.focus,
                   style: _t(
                     12,
                     FontWeight.w800,
@@ -247,7 +250,7 @@ class _TotalFocusTimeCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'FOCUS TIME',
+                  context.s.focusTimeLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _t(10, FontWeight.w700, HonestDonePalette.faint,
@@ -275,7 +278,7 @@ class _TotalFocusTimeCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                'This week',
+                context.s.thisWeek,
                 style: _t(11, FontWeight.w500, HonestDonePalette.faint),
               ),
               if (hasPreviousWeek) ...[
@@ -342,7 +345,7 @@ class _FocusScoreCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'HONEST SCORE',
+            context.s.honestScoreLabel,
             style: _t(10, FontWeight.w700, p.muted, ls: 0.9),
           ),
           const SizedBox(height: 10),
@@ -371,7 +374,7 @@ class _FocusScoreCard extends StatelessWidget {
                       style: _t(17, FontWeight.w800, p.ink),
                     ),
                     Text(
-                      'tasks done',
+                      context.s.tasksDone,
                       style: _t(11, FontWeight.w500, p.muted),
                     ),
                   ],
@@ -468,7 +471,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _SectionLabel('SCHEDULE'),
+                  _SectionLabel(context.s.scheduleLabel),
                   const SizedBox(height: 2),
                   Text(
                     _monthLabel(_selectedDate),
@@ -509,7 +512,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'View all',
+                        context.s.viewAll,
                         style: _t(12, FontWeight.w700, p.ink),
                       ),
                     ),
@@ -571,7 +574,7 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
-                'No tasks scheduled for this day.',
+                context.s.noTasksForDay,
                 style: _t(13, FontWeight.w400, p.muted),
               ),
             )
@@ -793,9 +796,9 @@ class _TaskRow extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               done
-                  ? 'Done'
+                  ? context.s.done
                   : locked
-                      ? 'Upcoming'
+                      ? context.s.upcoming
                       : time,
               style: _t(
                 12,
@@ -867,7 +870,7 @@ class _ActiveGoalsCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const _SectionLabel('ACTIVE GOALS'),
+              _SectionLabel(context.s.activeGoalsLabel),
               if (onOpenGoals != null)
                 PressScale(
                   onTap: onOpenGoals,
@@ -881,7 +884,7 @@ class _ActiveGoalsCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      'See all',
+                      context.s.seeAll,
                       style: _t(12, FontWeight.w700, p.ink),
                     ),
                   ),
@@ -891,7 +894,7 @@ class _ActiveGoalsCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (list.isEmpty)
             Text(
-              'No active goals yet. Tap + New Goal to start.',
+              context.s.noActiveGoals,
               style: _t(13, FontWeight.w400, p.muted),
             )
           else
@@ -925,7 +928,7 @@ class _GoalRow extends StatelessWidget {
               ),
             ),
             Text(
-              '${goal.completedTaskCount}/${goal.taskCount} tasks',
+              '${goal.completedTaskCount}/${goal.taskCount} ${context.s.tasksWord}',
               style: _t(11, FontWeight.w700, p.amberDeep),
             ),
           ],
@@ -971,7 +974,7 @@ class _WeeklyChartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SectionLabel('WEEKLY PROGRESS'),
+          _SectionLabel(context.s.weeklyProgressLabel),
           const SizedBox(height: 14),
           SizedBox(
             height: 140,

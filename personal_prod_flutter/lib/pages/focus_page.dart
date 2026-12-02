@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:personal_prod/api/api_exception.dart';
 import 'package:personal_prod/api/api_service.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
@@ -295,7 +296,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                                 Text(_fmt(_remaining),
                                     style: _t(52, FontWeight.w800, p.ink)),
                                 const SizedBox(height: 4),
-                                Text('MINUTES REMAINING',
+                                Text(context.s.minutesRemaining,
                                     style: _t(10, FontWeight.w700, p.amberDeep,
                                         ls: 1.6)),
                               ],
@@ -308,7 +309,8 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Progress', style: _t(13, FontWeight.w600, p.ink)),
+                        Text(context.s.progress,
+                            style: _t(13, FontWeight.w600, p.ink)),
                         Text('$pct%', style: _t(13, FontWeight.w800, p.amberDeep)),
                       ],
                     ),
@@ -437,11 +439,12 @@ class _StateChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
+    final s = context.s;
     final label = switch (state) {
-      FocusState.idle => 'READY',
-      FocusState.running => 'FOCUSING',
-      FocusState.paused => 'PAUSED',
-      FocusState.finished => 'COMPLETE',
+      FocusState.idle => s.stateReady,
+      FocusState.running => s.stateFocusing,
+      FocusState.paused => s.statePaused,
+      FocusState.finished => s.stateComplete,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -485,12 +488,13 @@ class _PrimaryAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
+    final s = context.s;
     final running = state == FocusState.running;
     final label = switch (state) {
-      FocusState.idle => 'START',
-      FocusState.running => 'PAUSE',
-      FocusState.paused => 'RESUME',
-      FocusState.finished => 'RESTART',
+      FocusState.idle => s.start,
+      FocusState.running => s.pause,
+      FocusState.paused => s.resume,
+      FocusState.finished => s.restart,
     };
     return SizedBox(
       height: 52,

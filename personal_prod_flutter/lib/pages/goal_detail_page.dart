@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
@@ -75,7 +76,7 @@ class GoalDetailPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'DESCRIPTION',
+                              context.s.descriptionLabel,
                               style: _t(10, FontWeight.w700, p.faint, ls: 1.0),
                             ),
                             const SizedBox(height: 6),
@@ -185,12 +186,12 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'STUDY MATERIAL (OPTIONAL)',
+            context.s.studyMaterialLabel,
             style: _t(10, FontWeight.w700, p.faint, ls: 1.0),
           ),
           const SizedBox(height: 6),
           Text(
-            'Upload a PDF or DOCX (max 10 MB). We convert it to compact Markdown so the AI builds tasks & quizzes from your material without wasting tokens.',
+            context.s.studyMaterialHint,
             style: _t(13, FontWeight.w400, p.muted, h: 1.45),
           ),
           const SizedBox(height: 14),
@@ -214,7 +215,7 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
                     Icon(Icons.upload_file_rounded, size: 20, color: p.ink),
                     const SizedBox(width: 8),
                     Text(
-                      'Attach PDF or DOCX (max 10 MB)',
+                      context.s.attachFile,
                       style: _t(13, FontWeight.w700, p.ink),
                     ),
                   ],
@@ -296,8 +297,8 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
                   ),
             label: Text(
               _isGenerating
-                  ? 'Generating tasks with AI...'
-                  : 'Generate Tasks & Quizzes',
+                  ? context.s.generatingTasks
+                  : context.s.generateTasksQuizzes,
               style: _t(14, FontWeight.w800, HonestDonePalette.black),
             ),
           ),
@@ -371,13 +372,16 @@ class _ProgressCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'GOAL PROGRESS',
+                  context.s.goalProgressLabel,
                   style: _t(10, FontWeight.w700, HonestDonePalette.faint,
                       ls: 1.0),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "You've completed ${tasks.isEmpty ? goal.completedTaskCount : completedCount}/$totalCount tasks.",
+                  context.s.completedTasksSummary(
+                    tasks.isEmpty ? goal.completedTaskCount : completedCount,
+                    totalCount,
+                  ),
                   style: _t(15, FontWeight.w700, Colors.white, h: 1.35),
                 ),
               ],

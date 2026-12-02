@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/goals_page.dart';
 import 'package:personal_prod/state/insights_provider.dart';
@@ -89,7 +90,7 @@ class _StatsPageState extends State<StatsPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Could not load insights',
+                Text(context.s.couldNotLoadInsights,
                     style: _t(18, FontWeight.w800, p.ink)),
                 const SizedBox(height: 8),
                 Text(provider.error!,
@@ -102,7 +103,7 @@ class _StatsPageState extends State<StatsPage> {
                     foregroundColor: HonestDonePalette.black,
                   ),
                   onPressed: () => provider.refresh(),
-                  child: const Text('Retry'),
+                  child: Text(context.s.retry),
                 ),
               ],
             ),
@@ -145,7 +146,8 @@ class _StatsPageState extends State<StatsPage> {
               children: [
                 _Header(streak: data?.streakDays ?? 0),
                 const SizedBox(height: 18),
-                Text('Your Insights', style: _t(26, FontWeight.w800, p.ink)),
+                Text(context.s.yourInsights,
+                    style: _t(26, FontWeight.w800, p.ink)),
                 const SizedBox(height: 4),
                 Text(weekLabel, style: _t(13, FontWeight.w500, p.muted)),
                 const SizedBox(height: 20),
@@ -264,7 +266,7 @@ class _TotalFocusCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('TOTAL FOCUS TIME',
+                    Text(context.s.totalFocusTimeLabel,
                         style: _t(11, FontWeight.w700, p.muted, ls: 0.8)),
                     const SizedBox(height: 6),
                     Text(focusLabel,
@@ -291,7 +293,8 @@ class _TotalFocusCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('vs last week', style: _t(12, FontWeight.w500, p.muted)),
+                  Text(context.s.vsLastWeek,
+                      style: _t(12, FontWeight.w500, p.muted)),
                 ],
               ),
             ],
@@ -382,7 +385,7 @@ class _GoalsCompletedCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('GOALS COMPLETED',
+                Text(context.s.goalsCompletedLabel,
                     style: _t(11, FontWeight.w700,
                         Colors.white.withValues(alpha: 0.85),
                         ls: 0.9)),
@@ -408,7 +411,7 @@ class _GoalsCompletedCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('View Goals',
+                      Text(context.s.viewGoals,
                           style: _t(13, FontWeight.w700, _blue)),
                       const SizedBox(width: 6),
                       const Icon(Icons.arrow_forward, size: 15),
@@ -469,7 +472,7 @@ class _SmartFocusWindowCard extends StatelessWidget {
                 size: 26, color: HonestDonePalette.black),
           ),
           const SizedBox(height: 18),
-          Text('Smart Focus Window',
+          Text(context.s.smartFocusWindow,
               textAlign: TextAlign.center,
               style: _t(20, FontWeight.w800, p.ink)),
           const SizedBox(height: 10),
@@ -550,7 +553,8 @@ class _SessionQualityCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Session Quality', style: _t(19, FontWeight.w800, p.ink)),
+              Text(context.s.sessionQuality,
+                  style: _t(19, FontWeight.w800, p.ink)),
               GestureDetector(
                 onTap: () => _showInfo(context),
                 child: Icon(Icons.info_outline, size: 20, color: p.muted),
@@ -559,19 +563,19 @@ class _SessionQualityCard extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           _QualityRow(
-            label: 'Deep Work',
+            label: context.s.deepWork,
             percent: deepWorkPct,
             color: p.amber,
           ),
           const SizedBox(height: 16),
           _QualityRow(
-            label: 'Task Switching',
+            label: context.s.taskSwitching,
             percent: taskSwitchingPct,
             color: p.amberDeep,
           ),
           const SizedBox(height: 16),
           _QualityRow(
-            label: 'Idle Time',
+            label: context.s.idleTime,
             percent: idleTimePct,
             color: p.muted,
           ),

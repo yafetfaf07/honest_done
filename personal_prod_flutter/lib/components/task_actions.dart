@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:personal_prod/api/api_exception.dart';
+import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/quiz_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
@@ -23,10 +24,8 @@ bool isFutureTask(Task task) {
 Future<void> toggleTask(BuildContext context, Task task, bool completed) async {
   if (isFutureTask(task)) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'This task is scheduled for a future date and cannot be accessed yet.',
-        ),
+      SnackBar(
+        content: Text(context.sRead.futureTaskBlocked),
       ),
     );
     return;
