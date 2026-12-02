@@ -147,6 +147,158 @@ class UserProfile {
   }
 }
 
+class FocusSession {
+  const FocusSession({
+    required this.id,
+    required this.userId,
+    required this.title,
+    required this.status,
+    required this.plannedMinutes,
+    required this.startedAt,
+    required this.focusedSeconds,
+    required this.pausedSeconds,
+    required this.pauseCount,
+    required this.switchCount,
+    this.goalId,
+    this.taskId,
+    this.endedAt,
+    this.pausedAt,
+  });
+
+  final String id;
+  final String userId;
+  final String? goalId;
+  final String? taskId;
+  final String title;
+  final String status;
+  final int plannedMinutes;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final DateTime? pausedAt;
+  final int focusedSeconds;
+  final int pausedSeconds;
+  final int pauseCount;
+  final int switchCount;
+
+  bool get isRunning => status == 'running';
+  bool get isPaused => status == 'paused';
+
+  factory FocusSession.fromJson(Map<String, dynamic> json) {
+    return FocusSession(
+      id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String? ?? '',
+      goalId: json['goal_id'] as String?,
+      taskId: json['task_id'] as String?,
+      title: json['title'] as String? ?? 'Focus Session',
+      status: json['status'] as String? ?? 'running',
+      plannedMinutes: _asInt(json['planned_minutes']),
+      startedAt: _parseDate(json['started_at']),
+      endedAt: _parseOptionalDate(json['ended_at']),
+      pausedAt: _parseOptionalDate(json['paused_at']),
+      focusedSeconds: _asInt(json['focused_seconds']),
+      pausedSeconds: _asInt(json['paused_seconds']),
+      pauseCount: _asInt(json['pause_count']),
+      switchCount: _asInt(json['switch_count']),
+    );
+  }
+}
+
+class DailyFocusPoint {
+  const DailyFocusPoint({
+    required this.date,
+    required this.dayLabel,
+    required this.focusedSeconds,
+  });
+
+  final String date;
+  final String dayLabel;
+  final int focusedSeconds;
+
+  factory DailyFocusPoint.fromJson(Map<String, dynamic> json) {
+    return DailyFocusPoint(
+      date: json['date'] as String? ?? '',
+      dayLabel: json['day_label'] as String? ?? '',
+      focusedSeconds: _asInt(json['focused_seconds']),
+    );
+  }
+}
+
+class WeeklyInsights {
+  const WeeklyInsights({
+    required this.weekStart,
+    required this.weekEnd,
+    required this.streakDays,
+    required this.totalFocusSeconds,
+    required this.previousWeekFocusSeconds,
+    required this.weekOverWeekPct,
+    required this.hasPreviousWeek,
+    required this.dailyFocus,
+    required this.goalsCompletedPct,
+    required this.activeGoalsCount,
+    required this.remainingGoalsCount,
+    required this.deepWorkPct,
+    required this.taskSwitchingPct,
+    required this.idleTimePct,
+    this.bestWindowStartHour,
+    this.bestWindowEndHour,
+  });
+
+  final DateTime weekStart;
+  final DateTime weekEnd;
+  final int streakDays;
+  final int totalFocusSeconds;
+  final int previousWeekFocusSeconds;
+  final int weekOverWeekPct;
+  final bool hasPreviousWeek;
+  final List<DailyFocusPoint> dailyFocus;
+  final int goalsCompletedPct;
+  final int activeGoalsCount;
+  final int remainingGoalsCount;
+  final int? bestWindowStartHour;
+  final int? bestWindowEndHour;
+  final int deepWorkPct;
+  final int taskSwitchingPct;
+  final int idleTimePct;
+
+  factory WeeklyInsights.fromJson(Map<String, dynamic> json) {
+    final rawDaily = json['daily_focus'];
+    return WeeklyInsights(
+      weekStart: _parseDate(json['week_start']),
+      weekEnd: _parseDate(json['week_end']),
+      streakDays: _asInt(json['streak_days']),
+      totalFocusSeconds: _asInt(json['total_focus_seconds']),
+      previousWeekFocusSeconds: _asInt(json['previous_week_focus_seconds']),
+      weekOverWeekPct: _asInt(json['week_over_week_pct']),
+      hasPreviousWeek: json['has_previous_week'] as bool? ?? false,
+      dailyFocus: rawDaily is List
+          ? rawDaily
+              .whereType<Map<String, dynamic>>()
+              .map(DailyFocusPoint.fromJson)
+              .toList(growable: false)
+          : const <DailyFocusPoint>[],
+      goalsCompletedPct: _asInt(json['goals_completed_pct']),
+      activeGoalsCount: _asInt(json['active_goals_count']),
+      remainingGoalsCount: _asInt(json['remaining_goals_count']),
+      bestWindowStartHour: json['best_window_start_hour'] == null
+          ? null
+          : _asInt(json['best_window_start_hour']),
+      bestWindowEndHour: json['best_window_end_hour'] == null
+          ? null
+          : _asInt(json['best_window_end_hour']),
+      deepWorkPct: _asInt(json['deep_work_pct']),
+      taskSwitchingPct: _asInt(json['task_switching_pct']),
+      idleTimePct: _asInt(json['idle_time_pct']),
+    );
+  }
+}
+
+DateTime? _parseOptionalDate(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  final parsed = DateTime.tryParse(value)?.toLocal();
+  if (parsed == null || _isGoZeroTime(parsed)) return null;
+  return parsed;
+}
+
 DateTime _parseDate(Object? value) {
   if (value is! String || value.isEmpty) return DateTime.now();
   return DateTime.tryParse(value)?.toLocal() ?? DateTime.now();

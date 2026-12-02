@@ -14,6 +14,9 @@ class ApiService {
   static const String _goalBase = '/api/v1/goal';
   static const String _taskBase = '/api/v1/task';
   static const String _questionBase = '/api/v1/question';
+  static const String _aiBase = '/api/v1/ai';
+  static const String _focusBase = '/api/v1/focus';
+  static const String _insightsBase = '/api/v1/insights';
 
   // ---- auth -------------------------------------------------------------
 
@@ -46,6 +49,38 @@ class ApiService {
     final json = await client.getJson('$_userBase/me');
     await tokens.saveUser(json);
     return UserProfile.fromJson(json);
+  }
+
+  // ---- BYOK / OpenRouter -----------------------------------------------
+
+  /// Returns only whether a key is configured; the provider key is never read
+  /// back to the device.
+  Future<bool> openRouterKeyConfigured() async {
+    final response = await client.getJson('$_userBase/openrouter-key');
+    return response['configured'] as bool? ?? false;
+  }
+
+  Future<void> saveOpenRouterKey(String apiKey) async {
+    await client.post('$_userBase/openrouter-key', body: {'api_key': apiKey});
+  }
+
+  Future<void> deleteOpenRouterKey() async {
+    await client.delete('$_userBase/openrouter-key');
+  }
+
+  /// Proxies a chat request through the backend. The user's key stays on the
+  /// backend and is never returned in this response.
+  Future<String> openRouterChat({
+    required String model,
+    required List<Map<String, String>> messages,
+    int maxTokens = 1024,
+  }) async {
+    final response = await client.post(
+      '$_aiBase/chat',
+      body: {'model': model, 'messages': messages, 'max_tokens': maxTokens},
+      timeout: const Duration(seconds: 55),
+    );
+    return response['content'] as String? ?? '';
   }
 
   Future<void> logout() async {
@@ -184,5 +219,70 @@ class ApiService {
       body: {'option_id': optionId},
     );
     return response['task_completed'] as bool? ?? false;
+  }
+
+  // ---- focus sessions ---------------------------------------------------
+
+  Future<FocusSession> startFocusSession({
+    required String title,
+    int plannedMinutes = 25,
+    String? goalId,
+    String? taskId,
+  }) async {
+    final json = await client.post(
+      '$_focusBase/start',
+      body: {
+        'title': title,
+        'planned_minutes': plannedMinutes,
+        if (goalId != null && goalId.isNotEmpty) 'goal_id': goalId,
+        if (taskId != null && taskId.isNotEmpty) 'task_id': taskId,
+      },
+    );
+    return FocusSession.fromJson(json);
+  }
+
+  Future<FocusSession?> activeFocusSession() async {
+    final json = await client.getJson('$_focusBase/active');
+    final active = json['active'];
+    if (active is Map<String, dynamic>) {
+      return FocusSession.fromJson(active);
+    }
+    return null;
+  }
+
+  Future<FocusSession> pauseFocusSession(String sessionId) async {
+    final json = await client.patch('$_focusBase/$sessionId/pause');
+    return FocusSession.fromJson(json);
+  }
+
+  Future<FocusSession> resumeFocusSession(String sessionId) async {
+    final json = await client.patch('$_focusBase/$sessionId/resume');
+    return FocusSession.fromJson(json);
+  }
+
+  Future<FocusSession> finishFocusSession(
+    String sessionId, {
+    int switchCount = 0,
+  }) async {
+    final json = await client.patch(
+      '$_focusBase/$sessionId/finish',
+      body: {'switch_count': switchCount},
+    );
+    return FocusSession.fromJson(json);
+  }
+
+  Future<FocusSession> abandonFocusSession(String sessionId) async {
+    final json = await client.patch('$_focusBase/$sessionId/abandon');
+    return FocusSession.fromJson(json);
+  }
+
+  // ---- insights ---------------------------------------------------------
+
+  Future<WeeklyInsights> weeklyInsights({String? weekStart}) async {
+    final query = weekStart != null && weekStart.isNotEmpty
+        ? '?week_start=$weekStart'
+        : '';
+    final json = await client.getJson('$_insightsBase/weekly$query');
+    return WeeklyInsights.fromJson(json);
   }
 }

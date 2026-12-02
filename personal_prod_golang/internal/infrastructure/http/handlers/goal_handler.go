@@ -40,7 +40,10 @@ func (h *GoalHandler) AddGoalHandler(redis *redis.Client) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		if err := redis.Del(ctx, middleware.CacheKey(userId, goalListCachePath)).Err(); err != nil {
+		if err := redis.Del(ctx,
+			middleware.CacheKey(userId, goalListCachePath),
+			middleware.CacheKey(userId, insightsWeeklyCachePath),
+		).Err(); err != nil {
 			log.Printf("Failed to delete cache: %v\n", err)
 		}
 
@@ -73,6 +76,7 @@ func (h *GoalHandler) DeleteGoalHandler(redis *redis.Client) gin.HandlerFunc {
 		keys := []string{
 			middleware.CacheKey(userId, goalListCachePath),
 			middleware.CacheKey(userId, taskListCachePath),
+			middleware.CacheKey(userId, insightsWeeklyCachePath),
 		}
 		if err := redis.Del(ctx, keys...).Err(); err != nil {
 			log.Printf("failed to invalidate goal cache: %v", err)

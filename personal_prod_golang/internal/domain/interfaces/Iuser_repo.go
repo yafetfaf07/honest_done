@@ -11,4 +11,7 @@ type IUserRepo interface {
 	UserExists(ctx context.Context, email string) (bool, error)
 	FindByEmail(ctx context.Context, email string) (*entities.User, error)
 	FindById(ctx context.Context, id string) (*entities.User, error)
+	SaveEncryptedOpenRouterKey(ctx context.Context, userID string, encryptedKey string) error
+	GetEncryptedOpenRouterKey(ctx context.Context, userID string) (string, error)
+	DeleteEncryptedOpenRouterKey(ctx context.Context, userID string) error
 }

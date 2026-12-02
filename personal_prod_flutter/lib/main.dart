@@ -11,6 +11,7 @@ import 'package:personal_prod/services/notification_service.dart';
 import 'package:personal_prod/services/realtime_service.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
+import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/reminders_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 import 'package:personal_prod/theme/app_theme.dart';
@@ -89,6 +90,7 @@ class FinchApp extends StatelessWidget {
         // Goals and tasks are only meaningful while signed in, but the providers
         // are cheap to construct and hold no data until loaded.
         ChangeNotifierProvider(create: (_) => GoalsProvider(api: service)),
+        ChangeNotifierProvider(create: (_) => InsightsProvider(api: service)),
         ChangeNotifierProvider(
           create: (_) =>
               TasksProvider(api: service, notifications: notifications),

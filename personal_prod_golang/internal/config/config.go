@@ -8,10 +8,11 @@ import (
 )
 
 type Config struct {
-	DatabaseURL string
-	RedisAddr   string
-	Port        string
-	JWTSecret   string
+	DatabaseURL             string
+	RedisAddr               string
+	Port                    string
+	JWTSecret               string
+	OpenRouterEncryptionKey string
 }
 
 func findEnvFile() string {
@@ -47,10 +48,11 @@ func Load() (*Config, error) {
 	}
 
 	config := &Config{
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		Port:        os.Getenv("PORT"),
-		RedisAddr:   os.Getenv("REDIS_ADDR"),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
+		DatabaseURL:             os.Getenv("DATABASE_URL"),
+		Port:                    os.Getenv("PORT"),
+		RedisAddr:               os.Getenv("REDIS_ADDR"),
+		JWTSecret:               os.Getenv("JWT_SECRET"),
+		OpenRouterEncryptionKey: os.Getenv("OPENROUTER_ENCRYPTION_KEY"),
 	}
 
 	return config, nil

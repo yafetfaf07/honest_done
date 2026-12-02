@@ -28,8 +28,9 @@ func NewTaskHandler(service *usecase.TaskService, generator *usecase.TaskGenerat
 }
 
 const (
-	taskListCachePath = "/api/v1/task/getTask"
-	goalListCachePath = "/api/v1/goal/getGoal"
+	taskListCachePath       = "/api/v1/task/getTask"
+	goalListCachePath       = "/api/v1/goal/getGoal"
+	insightsWeeklyCachePath = "/api/v1/insights/weekly"
 )
 
 func (t *TaskHandler) AddTaskHandler(redis *redis.Client) gin.HandlerFunc {
@@ -172,6 +173,7 @@ func invalidateTaskCache(ctx context.Context, redis *redis.Client, userId string
 	keys := []string{
 		middleware.CacheKey(userId, taskListCachePath),
 		middleware.CacheKey(userId, goalListCachePath),
+		middleware.CacheKey(userId, insightsWeeklyCachePath),
 	}
 	if err := redis.Del(ctx, keys...).Err(); err != nil {
 		log.Printf("failed to invalidate task cache: %v", err)

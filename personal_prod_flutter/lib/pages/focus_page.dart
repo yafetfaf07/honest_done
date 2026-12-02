@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/api/api_exception.dart';
+import 'package:personal_prod/api/api_service.dart';
+import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
 const _bg = Color(0xFFF4F4FD);
@@ -26,64 +30,197 @@ TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
 
 enum FocusState { idle, running, paused, finished }
 
-/// Live focus session. Used as the Focus tab and pushed from a goal; when
-/// pushed it has no bottom navigation.
+/// Live focus session backed by `/api/v1/focus/*`. Used as the Focus tab and
+/// pushed from a goal; when pushed it has no bottom navigation.
 class FocusPage extends StatefulWidget {
-  const FocusPage({super.key, this.title, this.minutes = 25});
+  const FocusPage({
+    super.key,
+    this.title,
+    this.goalId,
+    this.taskId,
+    this.minutes = 25,
+  });
 
   /// Session title. Falls back to the next pending task, then a generic name.
   final String? title;
+  final String? goalId;
+  final String? taskId;
   final int minutes;
 
   @override
   State<FocusPage> createState() => _FocusPageState();
 }
 
-class _FocusPageState extends State<FocusPage> {
+class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
   FocusState _state = FocusState.idle;
   late int _total = widget.minutes * 60;
   late int _remaining = _total;
+  String? _sessionId;
+  String? _activeTitle;
+  int _switchCount = 0;
+  bool _busy = false;
   Timer? _timer;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverActive());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
 
-  void _start() {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _state == FocusState.running) {
+      _switchCount++;
+    }
+  }
+
+  Future<void> _recoverActive() async {
+    if (!mounted) return;
+    try {
+      final active = await context.read<ApiService>().activeFocusSession();
+      if (!mounted || active == null) return;
+      _applyServerSession(active);
+    } on ApiException {
+      // Offline or unauthenticated; stay in local idle state.
+    }
+  }
+
+  void _applyServerSession(FocusSession session) {
+    final plannedSec = math.max(60, session.plannedMinutes * 60);
+    final refNow = session.isPaused && session.pausedAt != null
+        ? session.pausedAt!
+        : DateTime.now();
+    final elapsed =
+        math.max(0, refNow.difference(session.startedAt).inSeconds - session.pausedSeconds);
+    final rem = math.max(0, plannedSec - elapsed);
+
+    setState(() {
+      _sessionId = session.id;
+      _activeTitle = session.title;
+      _total = plannedSec;
+      _remaining = rem;
+      _switchCount = session.switchCount;
+      _state = session.isPaused ? FocusState.paused : FocusState.running;
+    });
+    if (session.isRunning) {
+      _startTicking();
+    }
+  }
+
+  void _startTicking() {
     _timer?.cancel();
-    setState(() => _state = FocusState.running);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_remaining <= 1) {
         _timer?.cancel();
-        setState(() {
-          _remaining = 0;
-          _state = FocusState.finished;
-        });
+        setState(() => _remaining = 0);
+        unawaited(_finish());
         return;
       }
       setState(() => _remaining--);
     });
   }
 
-  void _pause() {
-    _timer?.cancel();
-    setState(() => _state = FocusState.paused);
+  Future<void> _startOrResume(String resolvedTitle) async {
+    if (_busy) return;
+    final api = context.read<ApiService>();
+    setState(() => _busy = true);
+
+    try {
+      if (_state == FocusState.paused && _sessionId != null) {
+        final resumed = await api.resumeFocusSession(_sessionId!);
+        if (!mounted) return;
+        _applyServerSession(resumed);
+      } else {
+        final created = await api.startFocusSession(
+          title: resolvedTitle,
+          plannedMinutes: widget.minutes,
+          goalId: widget.goalId,
+          taskId: widget.taskId,
+        );
+        if (!mounted) return;
+        _switchCount = 0;
+        _applyServerSession(created);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  void _finish() {
+  Future<void> _pause() async {
+    if (_busy || _sessionId == null) return;
+    final api = context.read<ApiService>();
     _timer?.cancel();
-    final elapsedMin = ((_total - _remaining) / 60).round();
+    setState(() => _busy = true);
+
+    try {
+      final paused = await api.pauseFocusSession(_sessionId!);
+      if (!mounted) return;
+      _applyServerSession(paused);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+      _startTicking();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _finish() async {
+    if (_busy) return;
+    _timer?.cancel();
+
+    var focusedMin = ((_total - _remaining) / 60).round();
+    if (_sessionId != null) {
+      setState(() => _busy = true);
+      try {
+        final finished = await context.read<ApiService>().finishFocusSession(
+              _sessionId!,
+              switchCount: _switchCount,
+            );
+        focusedMin = (finished.focusedSeconds / 60).round();
+        if (mounted) {
+          unawaited(context.read<InsightsProvider>().refresh());
+        }
+      } on ApiException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.message)),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    }
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Session finished — $elapsedMin min focused.')),
+      SnackBar(content: Text('Session finished — $focusedMin min focused.')),
     );
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
       return;
     }
     setState(() {
+      _sessionId = null;
+      _activeTitle = null;
+      _switchCount = 0;
       _state = FocusState.idle;
+      _total = widget.minutes * 60;
       _remaining = _total;
     });
   }
@@ -91,7 +228,9 @@ class _FocusPageState extends State<FocusPage> {
   @override
   Widget build(BuildContext context) {
     final tasks = context.watch<TasksProvider>();
-    final title = widget.title ??
+    final insights = context.watch<InsightsProvider>().weekly;
+    final title = _activeTitle ??
+        widget.title ??
         (tasks.upcoming.isEmpty ? 'Focus Session' : tasks.upcoming.first.title);
 
     final progress = _total == 0 ? 0.0 : (_total - _remaining) / _total;
@@ -109,6 +248,11 @@ class _FocusPageState extends State<FocusPage> {
         ? '${focusedSec ~/ 3600}h ${(focusedSec % 3600) ~/ 60}m'
         : '${focusedSec ~/ 60}m';
 
+    final efficiency = insights != null &&
+            (insights.deepWorkPct + insights.taskSwitchingPct + insights.idleTimePct) > 0
+        ? '${insights.deepWorkPct}%'
+        : '—';
+
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
@@ -120,7 +264,7 @@ class _FocusPageState extends State<FocusPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _Header(),
+                    _Header(streak: insights?.streakDays ?? 0),
                     const SizedBox(height: 22),
                     Center(child: _StateChip(state: _state)),
                     const SizedBox(height: 16),
@@ -176,7 +320,12 @@ class _FocusPageState extends State<FocusPage> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    _PrimaryAction(state: _state, onStart: _start, onPause: _pause),
+                    _PrimaryAction(
+                      state: _state,
+                      busy: _busy,
+                      onStart: () => _startOrResume(title),
+                      onPause: _pause,
+                    ),
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 52,
@@ -187,7 +336,8 @@ class _FocusPageState extends State<FocusPage> {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14)),
                         ),
-                        onPressed: _state == FocusState.idle ? null : _finish,
+                        onPressed:
+                            _busy || _state == FocusState.idle ? null : _finish,
                         icon: const Icon(Icons.check_circle, size: 18),
                         label: Text('FINISH',
                             style: _t(13, FontWeight.w800, Colors.white, ls: 1)),
@@ -200,9 +350,8 @@ class _FocusPageState extends State<FocusPage> {
                             child: _Stat(
                                 value: focusedLabel, label: "TODAY'S FOCUS")),
                         const SizedBox(width: 12),
-                        // No efficiency metric exists in the backend yet.
-                        const Expanded(
-                            child: _Stat(value: '92%', label: 'EFFICIENCY')),
+                        Expanded(
+                            child: _Stat(value: efficiency, label: 'EFFICIENCY')),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -215,7 +364,6 @@ class _FocusPageState extends State<FocusPage> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        // Rank is not tracked yet.
                         const Expanded(
                           child: _Stat(
                             value: 'LVL 4',
@@ -244,7 +392,8 @@ class _FocusPageState extends State<FocusPage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.streak});
+  final int streak;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +423,7 @@ class _Header extends StatelessWidget {
               const Icon(Icons.local_fire_department,
                   size: 15, color: _greenDeep),
               const SizedBox(width: 4),
-              Text('12', style: _t(12, FontWeight.w800, _ink)),
+              Text('$streak', style: _t(12, FontWeight.w800, _ink)),
             ],
           ),
         ),
@@ -324,11 +473,13 @@ class _StateChip extends StatelessWidget {
 class _PrimaryAction extends StatelessWidget {
   const _PrimaryAction({
     required this.state,
+    required this.busy,
     required this.onStart,
     required this.onPause,
   });
 
   final FocusState state;
+  final bool busy;
   final VoidCallback onStart;
   final VoidCallback onPause;
 
@@ -350,8 +501,9 @@ class _PrimaryAction extends StatelessWidget {
           side: const BorderSide(color: _border),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        onPressed: running ? onPause : onStart,
-        icon: Icon(running ? Icons.pause_circle_outline : Icons.play_circle_outline,
+        onPressed: busy ? null : (running ? onPause : onStart),
+        icon: Icon(
+            running ? Icons.pause_circle_outline : Icons.play_circle_outline,
             size: 18),
         label: Text(label, style: _t(13, FontWeight.w800, _ink, ls: 1)),
       ),

@@ -63,8 +63,9 @@ class ApiClient {
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
+    Duration? timeout,
   }) async {
-    final (json, _) = await postWithHeaders(path, body: body);
+    final (json, _) = await postWithHeaders(path, body: body, timeout: timeout);
     return json;
   }
 
@@ -76,6 +77,7 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     bool skipRefresh = false,
+    Duration? timeout,
   }) async {
     final headers = await _headers(json: true);
     final response = await _send(
@@ -85,6 +87,7 @@ class ApiClient {
         body: jsonEncode(body ?? <String, dynamic>{}),
       ),
       skipRefresh: skipRefresh,
+      timeout: timeout,
     );
     return (_decodeMap(response), response.headers);
   }
@@ -107,17 +110,27 @@ class ApiClient {
     return _decodeMap(response);
   }
 
-  Future<Map<String, dynamic>> patch(String path) async {
-    final headers = await _headers();
+  Future<Map<String, dynamic>> patch(
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final headers = await _headers(json: body != null);
     final response = await _send(
-      () => _http.patch(_uri(path), headers: headers),
+      () => _http.patch(
+        _uri(path),
+        headers: headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
     return _decodeMap(response);
   }
 
   Future<void> delete(String path) async {
     final headers = await _headers();
-    await _send(() => _http.delete(_uri(path), headers: headers));
+    final response = await _send(
+      () => _http.delete(_uri(path), headers: headers),
+    );
+    _throwIfError(response);
   }
 
   Uri _uri(String path, [Map<String, String>? query]) {
@@ -140,8 +153,9 @@ class ApiClient {
   Future<http.Response> _send(
     Future<http.Response> Function() request, {
     bool skipRefresh = false,
+    Duration? timeout,
   }) async {
-    var response = await _guard(request);
+    var response = await _guard(request, timeout: timeout);
 
     if (skipRefresh || response.statusCode != 401) return response;
 
@@ -156,16 +170,19 @@ class ApiClient {
       return response;
     }
 
-    response = await _guard(request);
+    response = await _guard(request, timeout: timeout);
     if (response.statusCode == 401) {
       onSessionExpired?.call();
     }
     return response;
   }
 
-  Future<http.Response> _guard(Future<http.Response> Function() request) async {
+  Future<http.Response> _guard(
+    Future<http.Response> Function() request, {
+    Duration? timeout,
+  }) async {
     try {
-      return await request().timeout(_timeout);
+      return await request().timeout(timeout ?? _timeout);
     } on TimeoutException {
       throw ApiException(message: 'The server took too long to respond.');
     } on http.ClientException catch (e) {
@@ -262,6 +279,7 @@ String _fallbackFor(int? statusCode) {
     403 => 'You do not have access to that.',
     404 => 'That item no longer exists.',
     409 => 'That conflicts with something that already exists.',
+    428 => 'Add an OpenRouter API key in Profile before using AI.',
     _ when statusCode != null && statusCode >= 500 =>
       'The server had a problem. Try again shortly.',
     _ => 'Something went wrong.',

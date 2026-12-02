@@ -6,6 +6,7 @@ import 'package:personal_prod/pages/home_page.dart';
 import 'package:personal_prod/pages/onboard/onboard_page1.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
+import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
 /// Decides between onboarding, login, and the app shell.
@@ -88,6 +89,7 @@ class _SignedInLoaderState extends State<SignedInLoader> {
     if (!mounted) return;
     context.read<GoalsProvider>().load();
     context.read<TasksProvider>().load();
+    context.read<InsightsProvider>().load();
   }
 
   @override

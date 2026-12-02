@@ -11,7 +11,7 @@ import (
 	"github.com/yafetfaf07/personal_prod.git/internal/infrastructure/security"
 )
 
-func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHandler, goalHandler *handlers.GoalHandler, questionHandler *handlers.QuestionHandler, redisClient *redis.Client, wsHandler *handlers.WsHandler, jwtService *security.JWTService) *gin.Engine {
+func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHandler, goalHandler *handlers.GoalHandler, questionHandler *handlers.QuestionHandler, openRouterHandler *handlers.OpenRouterHandler, focusHandler *handlers.FocusHandler, insightsHandler *handlers.InsightsHandler, redisClient *redis.Client, wsHandler *handlers.WsHandler, jwtService *security.JWTService) *gin.Engine {
 	r := gin.Default()
 
 	r.GET("/ping", func(c *gin.Context) {
@@ -34,7 +34,13 @@ func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHa
 		userApi.POST("/refresh", userHandler.Refresh())
 		userApi.POST("/logout", userHandler.Logout())
 		userApi.GET("/me", authMiddleware, userHandler.Me())
+		userApi.GET("/openrouter-key", authMiddleware, openRouterHandler.GetKeyStatus())
+		userApi.POST("/openrouter-key", authMiddleware, openRouterHandler.SaveKey())
+		userApi.DELETE("/openrouter-key", authMiddleware, openRouterHandler.DeleteKey())
 	}
+
+	aiApi := r.Group("/api/v1/ai", authMiddleware)
+	aiApi.POST("/chat", openRouterHandler.Chat())
 
 	taskApi := r.Group("/api/v1/task")
 	{
@@ -62,6 +68,21 @@ func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHa
 		// Answering a question records the choice; when all questions on the
 		// task are answered, the task is auto-marked complete.
 		questionApi.POST("/answer/:task_id/:id", authMiddleware, questionHandler.AnswerQuestionHandler(redisClient))
+	}
+
+	focusApi := r.Group("/api/v1/focus", authMiddleware)
+	{
+		focusApi.POST("/start", focusHandler.StartHandler())
+		focusApi.GET("/active", focusHandler.GetActiveHandler())
+		focusApi.PATCH("/:id/pause", focusHandler.PauseHandler())
+		focusApi.PATCH("/:id/resume", focusHandler.ResumeHandler())
+		focusApi.PATCH("/:id/finish", focusHandler.FinishHandler(redisClient))
+		focusApi.PATCH("/:id/abandon", focusHandler.AbandonHandler(redisClient))
+	}
+
+	insightsApi := r.Group("/api/v1/insights", authMiddleware)
+	{
+		insightsApi.GET("/weekly", middleware.RedisCacheMiddleWare(redisClient, 5*time.Minute), insightsHandler.GetWeeklyHandler())
 	}
 
 	return r

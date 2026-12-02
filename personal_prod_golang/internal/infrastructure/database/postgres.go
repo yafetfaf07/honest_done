@@ -35,6 +35,7 @@ func Connect(databaseUrl string) (*gorm.DB, error) {
 	gormConnection.AutoMigrate(&dbmodels.QuestionDB{})
 	gormConnection.AutoMigrate(&dbmodels.QuestionOptionDB{})
 	gormConnection.AutoMigrate(&dbmodels.SelectedQuestionOptionDB{})
+	gormConnection.AutoMigrate(&dbmodels.FocusSessionDB{})
 	// gormConnection.Migrator().AlterColumn(&dbmodels.TodoTaskDB{}, "ScheduleTime")
 	// gormConnection.Migrator().AlterColumn(&dbmodels.UserDB{}, "Password")
 	// gormConnection.Migrator().AlterColumn(&dbmodels.UserDB{}, "Name")

@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 
 	"github.com/yafetfaf07/personal_prod.git/internal/application/services"
+	aiusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/ai"
+	focususecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/focus"
 	goalusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/goal"
+	insightsusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/insights"
 	questionusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/question"
 	taskusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/task"
 	userusecase "github.com/yafetfaf07/personal_prod.git/internal/application/usecases/user"
@@ -44,6 +48,16 @@ func main() {
 	userUsecase := userusecase.NewUserService(userRepo, hashService, jwtService)
 	userHandler := handlers.NewUserHandler(userUsecase, jwtService)
 
+	secretEncryptor, err := security.NewSecretEncryptor(cfg.OpenRouterEncryptionKey)
+	if err != nil && !errors.Is(err, security.ErrEncryptionKeyUnavailable) {
+		log.Fatalf("Invalid OpenRouter encryption configuration: %v", err)
+	}
+	if errors.Is(err, security.ErrEncryptionKeyUnavailable) {
+		log.Printf("WARNING: OPENROUTER_ENCRYPTION_KEY is unset; BYOK endpoints are disabled")
+	}
+	openRouterService := aiusecase.NewOpenRouterService(userRepo, secretEncryptor)
+	openRouterHandler := handlers.NewOpenRouterHandler(openRouterService)
+
 	// Repo passed DB as DI
 	taskRepo := repository.NewTaskRepo(db)
 	questionRepo := repository.NewQuestionRepo(db)
@@ -74,10 +88,18 @@ func main() {
 	// Initialize notification service
 	notificationService := services.NewNotificationService(taskRepo, connManager)
 
+	// Focus sessions and weekly insights
+	focusRepo := repository.NewFocusSessionRepo(db)
+	focusUsecase := focususecase.NewFocusService(focusRepo, goalRepo, taskRepo)
+	focusHandler := handlers.NewFocusHandler(focusUsecase)
+
+	insightsUsecase := insightsusecase.NewInsightsService(focusRepo, goalRepo, taskRepo)
+	insightsHandler := handlers.NewInsightsHandler(insightsUsecase)
+
 	// Start the background task reminder scheduler
 	go notificationService.StartTaskReminderScheduler(context.Background())
 
-	r := router.SetupRouter(userHandler, taskHandler, goalHandler, questionHandler, redisInit, websocketHandler, jwtService)
+	r := router.SetupRouter(userHandler, taskHandler, goalHandler, questionHandler, openRouterHandler, focusHandler, insightsHandler, redisInit, websocketHandler, jwtService)
 	log.Printf("Server running on port %s", cfg.Port)
 	if err := r.Run(":" + cfg.Port); err != nil {
 		log.Fatalf("Failed to start server: %v", err)

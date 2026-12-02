@@ -129,7 +129,11 @@ class GoalDetailPage extends StatelessWidget {
                   ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => FocusPage(title: live.name, minutes: 60),
+                      builder: (_) => FocusPage(
+                        title: live.name,
+                        goalId: live.id,
+                        minutes: 60,
+                      ),
                     ),
                   ),
                   icon: const Icon(Icons.play_arrow),

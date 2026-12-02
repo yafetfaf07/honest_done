@@ -82,3 +82,61 @@ func (u *userRepository) FindByEmail(ctx context.Context, email string) (*entiti
 		Password: user.Password,
 	}, nil
 }
+
+// SaveEncryptedOpenRouterKey persists only ciphertext. The plaintext key is
+// encrypted by the application before this repository is called.
+func (u *userRepository) SaveEncryptedOpenRouterKey(ctx context.Context, userID string, encryptedKey string) error {
+	uuidUserID, err := uuid.Parse(userID)
+	if err != nil {
+		return err
+	}
+	result := u.db.WithContext(ctx).
+		Model(&dbmodels.UserDB{}).
+		Where("id = ?", uuidUserID).
+		Update("openrouter_api_key_encrypted", encryptedKey)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// GetEncryptedOpenRouterKey returns ciphertext only; callers decrypt it in
+// memory immediately before making an upstream provider request.
+func (u *userRepository) GetEncryptedOpenRouterKey(ctx context.Context, userID string) (string, error) {
+	uuidUserID, err := uuid.Parse(userID)
+	if err != nil {
+		return "", err
+	}
+	var user dbmodels.UserDB
+	if err := u.db.WithContext(ctx).
+		Select("id", "openrouter_api_key_encrypted").
+		Where("id = ?", uuidUserID).
+		First(&user).Error; err != nil {
+		return "", err
+	}
+	if user.OpenRouterAPIKeyEncrypted == nil {
+		return "", nil
+	}
+	return *user.OpenRouterAPIKeyEncrypted, nil
+}
+
+func (u *userRepository) DeleteEncryptedOpenRouterKey(ctx context.Context, userID string) error {
+	uuidUserID, err := uuid.Parse(userID)
+	if err != nil {
+		return err
+	}
+	result := u.db.WithContext(ctx).
+		Model(&dbmodels.UserDB{}).
+		Where("id = ?", uuidUserID).
+		Update("openrouter_api_key_encrypted", nil)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}

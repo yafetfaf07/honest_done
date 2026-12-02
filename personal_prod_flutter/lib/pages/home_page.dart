@@ -53,7 +53,7 @@ class _HomePageState extends State<HomePage> {
     DashboardPage(onOpenFocus: () => setState(() => _selectedIndex = 2)),
     const GoalsPage(),
     const FocusPage(),
-    const StatsPage(),
+    StatsPage(onOpenGoals: () => setState(() => _selectedIndex = 1)),
     const ProfilePage(),
   ];
 
@@ -103,8 +103,8 @@ class _HomePageState extends State<HomePage> {
           setState(() => _selectedIndex = index);
         },
       ),
-      // The dashboard draws its own FocusForge header.
-      appBar: _selectedIndex <= 1
+      // Home, Goals, Focus, and Insights draw their own FocusForge headers.
+      appBar: _selectedIndex <= 3
           ? null
           : AppBar(
               title: Text(_navLabels[_selectedIndex]),

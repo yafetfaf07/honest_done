@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/api/api_exception.dart';
+import 'package:personal_prod/api/api_service.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
@@ -19,7 +21,9 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
-        content: const Text('You will need to sign in again to see your goals.'),
+        content: const Text(
+          'You will need to sign in again to see your goals.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -119,6 +123,8 @@ class ProfilePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.spaceXl),
+              const _OpenRouterKeyCard(),
+              const SizedBox(height: AppSpacing.spaceXl),
               OutlinedButton.icon(
                 onPressed: auth.busy ? null : () => _logout(context),
                 icon: auth.busy
@@ -131,7 +137,9 @@ class ProfilePage extends StatelessWidget {
                 label: const Text('Sign out'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.dangerText,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceLg),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.spaceLg,
+                  ),
                   side: BorderSide(color: colors.borderDefault),
                 ),
               ),
@@ -147,11 +155,257 @@ class ProfilePage extends StatelessWidget {
     final name = (user?.name ?? '').trim();
     if (name.isEmpty) return '?';
 
-    final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.length == 1) {
       return parts.first.substring(0, 1).toUpperCase();
     }
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
+  }
+}
+
+class _OpenRouterKeyCard extends StatefulWidget {
+  const _OpenRouterKeyCard();
+
+  @override
+  State<_OpenRouterKeyCard> createState() => _OpenRouterKeyCardState();
+}
+
+class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
+  final TextEditingController _keyController = TextEditingController();
+  bool _configured = false;
+  bool _loading = true;
+  bool _saving = false;
+  bool _showKey = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshStatus();
+  }
+
+  @override
+  void dispose() {
+    // Do not store the provider key in preferences or retain it after leaving
+    // this screen.
+    _keyController.clear();
+    _keyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshStatus() async {
+    try {
+      final configured = await context
+          .read<ApiService>()
+          .openRouterKeyConfigured();
+      if (!mounted) return;
+      setState(() {
+        _configured = configured;
+        _loading = false;
+        _error = null;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final key = _keyController.text.trim();
+    if (key.isEmpty) {
+      setState(() => _error = 'Paste your OpenRouter key first.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await context.read<ApiService>().saveOpenRouterKey(key);
+      if (!mounted) return;
+      _keyController.clear();
+      setState(() {
+        _configured = true;
+        _saving = false;
+        _showKey = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('OpenRouter key saved securely.')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _keyController.clear();
+      setState(() {
+        _saving = false;
+        _showKey = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove OpenRouter key?'),
+        content: const Text(
+          'AI requests will stop working until you add a key again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove key'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await context.read<ApiService>().deleteOpenRouterKey();
+      if (!mounted) return;
+      setState(() {
+        _configured = false;
+        _saving = false;
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('OpenRouter key removed.')));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.spaceLg),
+        decoration: BoxDecoration(
+          color: colors.bgSurface,
+          borderRadius: AppRadii.lgAll,
+          boxShadow: AppShadows.cardBorder(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_awesome, color: colors.accentSolid),
+                const SizedBox(width: AppSpacing.spaceSm),
+                Expanded(
+                  child: Text(
+                    'OpenRouter API key',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh key status',
+                  onPressed: _loading || _saving ? null : _refreshStatus,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            Text(
+              'Your key is encrypted on the server and is never returned to the app. It is not saved on this device.',
+              style: TextStyle(color: colors.textSecondary, height: 1.4),
+            ),
+            const SizedBox(height: AppSpacing.spaceMd),
+            if (_loading)
+              const LinearProgressIndicator()
+            else
+              Row(
+                children: [
+                  Icon(
+                    _configured ? Icons.check_circle : Icons.info_outline,
+                    size: 18,
+                    color: _configured ? colors.successSolid : colors.textMuted,
+                  ),
+                  const SizedBox(width: AppSpacing.spaceXs),
+                  Text(
+                    _configured ? 'Key configured' : 'No key configured',
+                    style: TextStyle(
+                      color: _configured
+                          ? colors.successText
+                          : colors.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: AppSpacing.spaceMd),
+            TextField(
+              controller: _keyController,
+              enabled: !_saving,
+              obscureText: !_showKey,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [],
+              maxLength: 512,
+              decoration: InputDecoration(
+                labelText: 'Paste OpenRouter key',
+                hintText: 'sk-or-…',
+                counterText: '',
+                prefixIcon: const Icon(Icons.key_outlined),
+                suffixIcon: IconButton(
+                  tooltip: _showKey ? 'Hide key' : 'Show key',
+                  onPressed: () => setState(() => _showKey = !_showKey),
+                  icon: Icon(
+                    _showKey ? Icons.visibility_off : Icons.visibility,
+                  ),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              Text(_error!, style: TextStyle(color: colors.dangerText)),
+            ],
+            const SizedBox(height: AppSpacing.spaceSm),
+            FilledButton(
+              onPressed: _saving || _loading ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save key'),
+            ),
+            if (_configured) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              TextButton(
+                onPressed: _saving ? null : _delete,
+                child: const Text('Remove saved key'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -180,7 +434,10 @@ class _Row extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: TextStyle(fontWeight: FontWeight.w600, color: colors.textPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
             ),
           ),
         ],
