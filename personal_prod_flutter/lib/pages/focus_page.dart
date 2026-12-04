@@ -10,19 +10,12 @@ import 'package:personal_prod/api/api_service.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/services/focus_blocker_service.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
-const _bg = HonestDonePalette.bg;
-const _ink = HonestDonePalette.black;
-const _muted = HonestDonePalette.muted;
-const _faint = HonestDonePalette.faint;
-const _green = HonestDonePalette.amber;
-const _greenDeep = HonestDonePalette.amberDeep;
-const _border = HonestDonePalette.border;
-
 TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
-    GoogleFonts.plusJakartaSans(
+    GoogleFonts.outfit(
       fontSize: size,
       fontWeight: w,
       color: c,
@@ -32,8 +25,8 @@ TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
 
 enum FocusState { idle, running, paused, finished }
 
-/// Live focus session backed by `/api/v1/focus/*`. Used as the Focus tab and
-/// pushed from a goal; when pushed it has no bottom navigation.
+/// Live focus session backed by `/api/v1/focus/*` with customizable duration
+/// and Android on-device Focus Shield for TikTok, Instagram, and YouTube.
 class FocusPage extends StatefulWidget {
   const FocusPage({
     super.key,
@@ -54,8 +47,11 @@ class FocusPage extends StatefulWidget {
 }
 
 class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
+  static const List<int> _presetMinutes = [15, 25, 45, 60];
+
   FocusState _state = FocusState.idle;
-  late int _total = widget.minutes * 60;
+  late int _selectedMinutes = widget.minutes.clamp(5, 180);
+  late int _total = _selectedMinutes * 60;
   late int _remaining = _total;
   String? _sessionId;
   String? _activeTitle;
@@ -63,11 +59,21 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
   bool _busy = false;
   Timer? _timer;
 
+  // Distraction shield toggles (all on by default).
+  bool _blockTikTok = true;
+  bool _blockInstagram = true;
+  bool _blockYouTube = true;
+  BlockerPermissions _permissions =
+      const BlockerPermissions(usageAccess: false, overlay: false);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverActive());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshPermissions();
+      _recoverActive();
+    });
   }
 
   @override
@@ -81,7 +87,21 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused && _state == FocusState.running) {
       _switchCount++;
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshPermissions());
     }
+  }
+
+  List<String> get _blockedPackages => [
+        if (_blockTikTok) ...FocusBlockerService.tiktokPackages,
+        if (_blockInstagram) ...FocusBlockerService.instagramPackages,
+        if (_blockYouTube) ...FocusBlockerService.youtubePackages,
+      ];
+
+  Future<void> _refreshPermissions() async {
+    final perms = await FocusBlockerService.hasPermissions();
+    if (!mounted) return;
+    setState(() => _permissions = perms);
   }
 
   Future<void> _recoverActive() async {
@@ -90,6 +110,9 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
       final active = await context.read<ApiService>().activeFocusSession();
       if (!mounted || active == null) return;
       _applyServerSession(active);
+      if (active.isRunning) {
+        await _syncShield(active.title, active: true);
+      }
     } on ApiException {
       // Offline or unauthenticated; stay in local idle state.
     }
@@ -100,13 +123,16 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     final refNow = session.isPaused && session.pausedAt != null
         ? session.pausedAt!
         : DateTime.now();
-    final elapsed =
-        math.max(0, refNow.difference(session.startedAt).inSeconds - session.pausedSeconds);
+    final elapsed = math.max(
+      0,
+      refNow.difference(session.startedAt).inSeconds - session.pausedSeconds,
+    );
     final rem = math.max(0, plannedSec - elapsed);
 
     setState(() {
       _sessionId = session.id;
       _activeTitle = session.title;
+      _selectedMinutes = session.plannedMinutes.clamp(5, 180);
       _total = plannedSec;
       _remaining = rem;
       _switchCount = session.switchCount;
@@ -114,6 +140,278 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     });
     if (session.isRunning) {
       _startTicking();
+    }
+  }
+
+  void _selectDuration(int minutes) {
+    if (_state != FocusState.idle) return;
+    final clamped = minutes.clamp(5, 180);
+    setState(() {
+      _selectedMinutes = clamped;
+      _total = clamped * 60;
+      _remaining = _total;
+    });
+  }
+
+  Future<void> _openCustomDurationSheet() async {
+    if (_state != FocusState.idle) return;
+    var tempMinutes = _selectedMinutes;
+    final p = context.hd;
+
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: p.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Custom Focus Time',
+                      style: _t(18, FontWeight.w800, p.ink),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _StepButton(
+                          icon: Icons.remove_rounded,
+                          onTap: () => setModalState(
+                            () => tempMinutes = (tempMinutes - 5).clamp(5, 180),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 132,
+                          child: Text(
+                            '$tempMinutes min',
+                            textAlign: TextAlign.center,
+                            style: _t(30, FontWeight.w800, p.ink),
+                          ),
+                        ),
+                        _StepButton(
+                          icon: Icons.add_rounded,
+                          onTap: () => setModalState(
+                            () => tempMinutes = (tempMinutes + 5).clamp(5, 180),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: p.amber,
+                        inactiveTrackColor: p.track,
+                        thumbColor: p.amber,
+                        overlayColor: p.amber.withValues(alpha: 0.16),
+                      ),
+                      child: Slider(
+                        min: 5,
+                        max: 180,
+                        divisions: 35,
+                        value: tempMinutes.toDouble(),
+                        onChanged: (v) =>
+                            setModalState(() => tempMinutes = v.round()),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    PressScale(
+                      onTap: () => Navigator.of(sheetCtx).pop(tempMinutes),
+                      pressedScale: 0.97,
+                      child: Container(
+                        width: double.infinity,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: p.amber,
+                          borderRadius: BorderRadius.circular(10),
+                          border: p.isDark
+                              ? null
+                              : Border.all(
+                                  color: HonestDonePalette.black,
+                                  width: 1.4,
+                                ),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'Set $tempMinutes minutes',
+                            style: _t(
+                              15,
+                              FontWeight.w800,
+                              HonestDonePalette.black,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (picked != null) {
+      _selectDuration(picked);
+    }
+  }
+
+  /// Play-Store-compliant disclosure before sending the user to Android
+  /// Usage Access / Overlay settings. Returns `true` if the session should proceed.
+  Future<bool> _ensureShieldPermissionsOrProceed() async {
+    if (!FocusBlockerService.isSupported || _blockedPackages.isEmpty) {
+      return true;
+    }
+    await _refreshPermissions();
+    if (_permissions.allGranted || !mounted) return true;
+
+    final p = context.hd;
+    final proceed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            Future<void> recheck() async {
+              final fresh = await FocusBlockerService.hasPermissions();
+              if (!mounted) return;
+              setState(() => _permissions = fresh);
+              setModalState(() {});
+              if (fresh.allGranted && sheetCtx.mounted) {
+                Navigator.of(sheetCtx).pop(true);
+              }
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: p.border,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Enable Focus Shield',
+                      style: _t(20, FontWeight.w800, p.ink),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'To block TikTok, Instagram, and YouTube during focus sessions, '
+                      'Honest Done checks which app is on screen while your timer is '
+                      'running and shows a shield overlay. This runs 100% on your '
+                      'device — no app usage data is ever stored or sent to any server.',
+                      style: _t(13, FontWeight.w400, p.muted, h: 1.45),
+                    ),
+                    const SizedBox(height: 16),
+                    _PermissionRow(
+                      title: 'Usage Access',
+                      subtitle: 'Detects when a blocked app is opened',
+                      granted: _permissions.usageAccess,
+                      onGrant: () async {
+                        await FocusBlockerService.openUsageAccessSettings();
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 400),
+                        );
+                        await recheck();
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _PermissionRow(
+                      title: 'Display Over Apps',
+                      subtitle: 'Shows the Honest Done shield screen',
+                      granted: _permissions.overlay,
+                      onGrant: () async {
+                        await FocusBlockerService.openOverlaySettings();
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 400),
+                        );
+                        await recheck();
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    PressScale(
+                      onTap: () => Navigator.of(sheetCtx).pop(true),
+                      pressedScale: 0.97,
+                      child: Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: p.amber,
+                          borderRadius: BorderRadius.circular(10),
+                          border: p.isDark
+                              ? null
+                              : Border.all(
+                                  color: HonestDonePalette.black,
+                                  width: 1.4,
+                                ),
+                        ),
+                        child: Center(
+                          child: Text(
+                            _permissions.allGranted
+                                ? 'Start Focus Session'
+                                : 'Start Without Shield',
+                            style: _t(
+                              14,
+                              FontWeight.w800,
+                              HonestDonePalette.black,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    await _refreshPermissions();
+    return proceed == true;
+  }
+
+  Future<void> _syncShield(String title, {required bool active}) async {
+    if (!FocusBlockerService.isSupported) return;
+    if (!active || _blockedPackages.isEmpty) {
+      await FocusBlockerService.stopBlocking();
+      return;
+    }
+    await _refreshPermissions();
+    if (_permissions.allGranted) {
+      await FocusBlockerService.startBlocking(
+        packages: _blockedPackages,
+        sessionTitle: title,
+      );
     }
   }
 
@@ -132,6 +430,12 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
 
   Future<void> _startOrResume(String resolvedTitle) async {
     if (_busy) return;
+
+    if (_state == FocusState.idle) {
+      final proceed = await _ensureShieldPermissionsOrProceed();
+      if (!proceed || !mounted) return;
+    }
+
     final api = context.read<ApiService>();
     setState(() => _busy = true);
 
@@ -140,16 +444,18 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         final resumed = await api.resumeFocusSession(_sessionId!);
         if (!mounted) return;
         _applyServerSession(resumed);
+        await _syncShield(resumed.title, active: true);
       } else {
         final created = await api.startFocusSession(
           title: resolvedTitle,
-          plannedMinutes: widget.minutes,
+          plannedMinutes: _selectedMinutes,
           goalId: widget.goalId,
           taskId: widget.taskId,
         );
         if (!mounted) return;
         _switchCount = 0;
         _applyServerSession(created);
+        await _syncShield(created.title, active: true);
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -171,6 +477,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
       final paused = await api.pauseFocusSession(_sessionId!);
       if (!mounted) return;
       _applyServerSession(paused);
+      await _syncShield(paused.title, active: false);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -185,6 +492,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
   Future<void> _finish() async {
     if (_busy) return;
     _timer?.cancel();
+    await FocusBlockerService.stopBlocking();
 
     var focusedMin = ((_total - _remaining) / 60).round();
     if (_sessionId != null) {
@@ -222,7 +530,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
       _activeTitle = null;
       _switchCount = 0;
       _state = FocusState.idle;
-      _total = widget.minutes * 60;
+      _total = _selectedMinutes * 60;
       _remaining = _total;
     });
   }
@@ -251,139 +559,179 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         : '${focusedSec ~/ 60}m';
 
     final efficiency = insights != null &&
-            (insights.deepWorkPct + insights.taskSwitchingPct + insights.idleTimePct) > 0
+            (insights.deepWorkPct +
+                    insights.taskSwitchingPct +
+                    insights.idleTimePct) >
+                0
         ? '${insights.deepWorkPct}%'
         : '—';
 
     final p = context.hd;
+    final isIdle = _state == FocusState.idle;
+    final isCustom = !_presetMinutes.contains(_selectedMinutes);
 
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(streak: insights?.streakDays ?? 0),
+              const SizedBox(height: 20),
+              Center(child: _StateChip(state: _state)),
+              const SizedBox(height: 14),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: _t(24, FontWeight.w800, p.ink)),
+              const SizedBox(height: 6),
+              Text(
+                '"The secret of getting ahead is getting\nstarted."',
+                textAlign: TextAlign.center,
+                style: _t(13, FontWeight.w400, p.faint, h: 1.4)
+                    .copyWith(fontStyle: FontStyle.italic),
+              ),
+              const SizedBox(height: 20),
+              Center(
+                child: SizedBox(
+                  width: 240,
+                  height: 240,
+                  child: CustomPaint(
+                    painter: _RingPainter(progress, p.track, p.amber),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_fmt(_remaining),
+                              style: _t(50, FontWeight.w800, p.ink)),
+                          const SizedBox(height: 4),
+                          Text(context.s.minutesRemaining,
+                              style: _t(10, FontWeight.w700, p.amberDeep,
+                                  ls: 1.6)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (isIdle) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'FOCUS DURATION',
+                  textAlign: TextAlign.center,
+                  style: _t(10, FontWeight.w800, p.muted, ls: 1.2),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    _Header(streak: insights?.streakDays ?? 0),
-                    const SizedBox(height: 22),
-                    Center(child: _StateChip(state: _state)),
-                    const SizedBox(height: 16),
-                    Text(title,
-                        textAlign: TextAlign.center,
-                        style: _t(24, FontWeight.w800, p.ink)),
-                    const SizedBox(height: 8),
-                    Text(
-                      '"The secret of getting ahead is getting\nstarted."',
-                      textAlign: TextAlign.center,
-                      style: _t(13, FontWeight.w400, p.faint, h: 1.4)
-                          .copyWith(fontStyle: FontStyle.italic),
-                    ),
-                    const SizedBox(height: 22),
-                    Center(
-                      child: SizedBox(
-                        width: 250,
-                        height: 250,
-                        child: CustomPaint(
-                          painter: _RingPainter(progress, p.track, p.amber),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(_fmt(_remaining),
-                                    style: _t(52, FontWeight.w800, p.ink)),
-                                const SizedBox(height: 4),
-                                Text(context.s.minutesRemaining,
-                                    style: _t(10, FontWeight.w700, p.amberDeep,
-                                        ls: 1.6)),
-                              ],
-                            ),
-                          ),
-                        ),
+                    for (final m in _presetMinutes)
+                      _DurationChip(
+                        label: '${m}m',
+                        selected: _selectedMinutes == m,
+                        onTap: () => _selectDuration(m),
                       ),
-                    ),
-                    const SizedBox(height: 26),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(context.s.progress,
-                            style: _t(13, FontWeight.w600, p.ink)),
-                        Text('$pct%', style: _t(13, FontWeight.w800, p.amberDeep)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 7,
-                        backgroundColor: p.track,
-                        valueColor: AlwaysStoppedAnimation(p.amber),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    _PrimaryAction(
-                      state: _state,
-                      busy: _busy,
-                      onStart: () => _startOrResume(title),
-                      onPause: _pause,
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: p.amber,
-                          foregroundColor: HonestDonePalette.black,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed:
-                            _busy || _state == FocusState.idle ? null : _finish,
-                        icon: const Icon(Icons.check_circle, size: 18),
-                        label: Text('FINISH',
-                            style: _t(13, FontWeight.w800, Colors.white, ls: 1)),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                            child: _Stat(
-                                value: focusedLabel, label: "TODAY'S FOCUS")),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: _Stat(value: efficiency, label: 'EFFICIENCY')),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Stat(
-                            value: '$doneToday/${todayTasks.length}',
-                            label: 'SESSIONS',
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: _Stat(
-                            value: 'LVL 4',
-                            label: 'RANK',
-                            tint: Color(0xFFD4EBE4),
-                          ),
-                        ),
-                      ],
+                    _DurationChip(
+                      label: isCustom ? '${_selectedMinutes}m' : 'Custom',
+                      selected: isCustom,
+                      icon: Icons.tune_rounded,
+                      onTap: _openCustomDurationSheet,
                     ),
                   ],
                 ),
+              ],
+              const SizedBox(height: 22),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(context.s.progress,
+                      style: _t(13, FontWeight.w600, p.ink)),
+                  Text('$pct%', style: _t(13, FontWeight.w800, p.amberDeep)),
+                ],
               ),
-            ),
-            _NowPlaying(title: title),
-          ],
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 7,
+                  backgroundColor: p.track,
+                  valueColor: AlwaysStoppedAnimation(p.amber),
+                ),
+              ),
+              const SizedBox(height: 20),
+              _FocusShieldCard(
+                blockTikTok: _blockTikTok,
+                blockInstagram: _blockInstagram,
+                blockYouTube: _blockYouTube,
+                enabled: isIdle,
+                shieldReady: _permissions.allGranted,
+                onToggleTikTok: (v) => setState(() => _blockTikTok = v),
+                onToggleInstagram: (v) => setState(() => _blockInstagram = v),
+                onToggleYouTube: (v) => setState(() => _blockYouTube = v),
+                onConfigurePermissions: _ensureShieldPermissionsOrProceed,
+              ),
+              const SizedBox(height: 18),
+              _PrimaryAction(
+                state: _state,
+                busy: _busy,
+                onStart: () => _startOrResume(title),
+                onPause: _pause,
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 52,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.amber,
+                    foregroundColor: HonestDonePalette.black,
+                    disabledBackgroundColor: p.amber.withValues(alpha: 0.4),
+                    disabledForegroundColor:
+                        HonestDonePalette.black.withValues(alpha: 0.5),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed:
+                      _busy || _state == FocusState.idle ? null : _finish,
+                  icon: const Icon(Icons.check_circle, size: 18),
+                  label: Text('FINISH',
+                      style: _t(13, FontWeight.w800, HonestDonePalette.black,
+                          ls: 1)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                      child:
+                          _Stat(value: focusedLabel, label: "TODAY'S FOCUS")),
+                  const SizedBox(width: 12),
+                  Expanded(child: _Stat(value: efficiency, label: 'EFFICIENCY')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Stat(
+                      value: '$doneToday/${todayTasks.length}',
+                      label: 'SESSIONS',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: _Stat(
+                      value: 'LVL 4',
+                      label: 'RANK',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -393,6 +741,312 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     final m = seconds ~/ 60;
     final s = seconds % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+}
+
+class _DurationChip extends StatelessWidget {
+  const _DurationChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    return PressScale(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? p.amber : p.card,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? (p.isDark ? p.amber : HonestDonePalette.black)
+                : p.border,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 15,
+                color: selected ? HonestDonePalette.black : p.muted,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: _t(
+                13,
+                FontWeight.w800,
+                selected ? HonestDonePalette.black : p.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  const _StepButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    return PressScale(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: p.surfaceMuted,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: p.border),
+        ),
+        child: Icon(icon, color: p.ink),
+      ),
+    );
+  }
+}
+
+class _FocusShieldCard extends StatelessWidget {
+  const _FocusShieldCard({
+    required this.blockTikTok,
+    required this.blockInstagram,
+    required this.blockYouTube,
+    required this.enabled,
+    required this.shieldReady,
+    required this.onToggleTikTok,
+    required this.onToggleInstagram,
+    required this.onToggleYouTube,
+    required this.onConfigurePermissions,
+  });
+
+  final bool blockTikTok;
+  final bool blockInstagram;
+  final bool blockYouTube;
+  final bool enabled;
+  final bool shieldReady;
+  final ValueChanged<bool> onToggleTikTok;
+  final ValueChanged<bool> onToggleInstagram;
+  final ValueChanged<bool> onToggleYouTube;
+  final VoidCallback onConfigurePermissions;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final anySelected = blockTikTok || blockInstagram || blockYouTube;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: p.amberSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.shield_outlined, size: 17, color: p.amberDeep),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Focus Shield', style: _t(14, FontWeight.w800, p.ink)),
+                    Text(
+                      anySelected
+                          ? 'Blocks selected apps while timer runs'
+                          : 'No apps selected to block',
+                      style: _t(11, FontWeight.w500, p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (FocusBlockerService.isSupported && !shieldReady && anySelected)
+                PressScale(
+                  onTap: onConfigurePermissions,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: p.amberSoft,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: p.amberBorder),
+                    ),
+                    child: Text('Setup',
+                        style: _t(11, FontWeight.w800, p.amberDeep)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _AppBlockChip(
+                label: 'TikTok',
+                selected: blockTikTok,
+                enabled: enabled,
+                onTap: () => onToggleTikTok(!blockTikTok),
+              ),
+              _AppBlockChip(
+                label: 'Instagram',
+                selected: blockInstagram,
+                enabled: enabled,
+                onTap: () => onToggleInstagram(!blockInstagram),
+              ),
+              _AppBlockChip(
+                label: 'YouTube',
+                selected: blockYouTube,
+                enabled: enabled,
+                onTap: () => onToggleYouTube(!blockYouTube),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppBlockChip extends StatelessWidget {
+  const _AppBlockChip({
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? p.amberSoft : p.surfaceMuted,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? p.amber : p.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected ? Icons.block_rounded : Icons.add_rounded,
+              size: 14,
+              color: selected ? p.amberDeep : p.muted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: _t(
+                12,
+                FontWeight.w700,
+                selected ? p.ink : p.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PermissionRow extends StatelessWidget {
+  const _PermissionRow({
+    required this.title,
+    required this.subtitle,
+    required this.granted,
+    required this.onGrant,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool granted;
+  final VoidCallback onGrant;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.surfaceMuted,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            granted ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+            color: granted ? p.amberDeep : p.muted,
+            size: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: _t(14, FontWeight.w700, p.ink)),
+                Text(subtitle, style: _t(11, FontWeight.w500, p.muted)),
+              ],
+            ),
+          ),
+          if (!granted)
+            PressScale(
+              onTap: onGrant,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: p.border),
+                ),
+                child: Text('Allow', style: _t(12, FontWeight.w800, p.ink)),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -503,7 +1157,8 @@ class _PrimaryAction extends StatelessWidget {
           backgroundColor: p.card,
           foregroundColor: p.ink,
           side: BorderSide(color: p.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         onPressed: busy ? null : (running ? onPause : onStart),
         icon: Icon(
@@ -516,11 +1171,10 @@ class _PrimaryAction extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, this.tint});
+  const _Stat({required this.value, required this.label});
 
   final String value;
   final String label;
-  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -528,7 +1182,7 @@ class _Stat extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: BoxDecoration(
-        color: p.isDark ? p.card : (tint ?? p.card),
+        color: p.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: p.border),
       ),
@@ -537,54 +1191,6 @@ class _Stat extends StatelessWidget {
           Text(value, style: _t(18, FontWeight.w800, p.ink)),
           const SizedBox(height: 4),
           Text(label, style: _t(9, FontWeight.w700, p.faint, ls: 1.2)),
-        ],
-      ),
-    );
-  }
-}
-
-class _NowPlaying extends StatelessWidget {
-  const _NowPlaying({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.hd;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-                color: p.amberSoft, shape: BoxShape.circle),
-            child: Icon(Icons.headphones, size: 16, color: p.amberDeep),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('NOW PLAYING',
-                    style: _t(8, FontWeight.w700, p.faint, ls: 1.2)),
-                Text('Learning $title',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _t(13, FontWeight.w800, p.ink)),
-              ],
-            ),
-          ),
-          Icon(Icons.music_note, size: 18, color: p.ink),
-          const SizedBox(width: 14),
-          Icon(Icons.settings, size: 18, color: p.ink),
-          const SizedBox(width: 4),
         ],
       ),
     );
