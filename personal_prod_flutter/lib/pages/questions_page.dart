@@ -40,11 +40,12 @@ class _QuestionsPageState extends State<QuestionsPage> {
     });
 
     final tasks = context.read<TasksProvider>();
-    final success = await tasks.submitQuizAnswers(
+    final result = await tasks.submitQuizAnswers(
       widget.task.id,
       questions,
       Map<String, String>.unmodifiable(_answers),
     );
+    final success = tasks.error == null;
     if (!mounted) return;
 
     setState(() {

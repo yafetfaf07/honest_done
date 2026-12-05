@@ -69,7 +69,7 @@ class _AddGoalPageState extends State<AddGoalPage> {
     if (!mounted) return;
     setState(() => _submitting = false);
 
-    if (ok) {
+    if (ok!=null) {
       Navigator.of(context).pop(true);
       return;
     }
