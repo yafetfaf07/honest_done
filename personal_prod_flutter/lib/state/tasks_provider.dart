@@ -203,7 +203,7 @@ class TasksProvider extends ChangeNotifier {
   }
 
   /// Stores a mock quiz locally or posts answers for a backend-backed task.
-  Future<bool> submitQuizAnswers(
+  Future<QuizSubmitResult> submitQuizAnswers(
     String taskId,
     List<Question> questions,
     Map<String, String> answers,
@@ -211,7 +211,15 @@ class TasksProvider extends ChangeNotifier {
     if (questions.isEmpty || questions.any((q) => !answers.containsKey(q.id))) {
       _error = 'Answer every question before submitting.';
       notifyListeners();
-      return false;
+      return QuizSubmitResult(
+        saved: false,
+        passed: false,
+        needsMoreWork: false,
+        scorePct: 0,
+        correctCount: 0,
+        totalCount: questions.length,
+        errorMessage: _error,
+      );
     }
 
     if (_mockTasks.containsKey(taskId)) {
@@ -219,56 +227,72 @@ class TasksProvider extends ChangeNotifier {
         for (final question in _mockQuestions[taskId] ?? const <Question>[])
           question.id: question,
       };
-      final answersMatchQuiz =
-          questions.length == questionsById.length &&
-          questions.every(
-            (question) =>
-                questionsById.containsKey(question.id) &&
-                question.options.any(
-                  (option) => option.id == answers[question.id],
-                ),
-          );
-      if (!answersMatchQuiz ||
-          questions.any((question) => !answers.containsKey(question.id))) {
-        _error = 'Answer every mock question with one of its options.';
-        notifyListeners();
-        return false;
+      var correct = 0;
+      for (final q in questions) {
+        final full = questionsById[q.id];
+        final chosen = answers[q.id];
+        if (full != null &&
+            full.options.any((o) => o.id == chosen && o.isCorrect)) {
+          correct++;
+        }
       }
-
-      final task = _mockTasks[taskId]!;
-      final completed = _withCompletion(task, true);
-      _mockTasks[taskId] = completed;
-      _replace(completed);
+      final passed = correct * 2 >= questions.length;
+      final scorePct = ((correct * 100) / questions.length).round();
+      if (passed) {
+        final task = _mockTasks[taskId]!;
+        final completed = _withCompletion(task, true);
+        _mockTasks[taskId] = completed;
+        _replace(completed);
+        unawaited(_notifications?.cancelFor(taskId) ?? Future<void>.value());
+      }
       _error = null;
-      unawaited(_notifications?.cancelFor(taskId) ?? Future<void>.value());
       notifyListeners();
-      return true;
+      return QuizSubmitResult(
+        saved: true,
+        passed: passed,
+        needsMoreWork: !passed,
+        scorePct: scorePct,
+        correctCount: correct,
+        totalCount: questions.length,
+      );
     }
 
     try {
-      var completed = false;
+      QuizSubmitResult last = QuizSubmitResult(
+        saved: false,
+        passed: false,
+        needsMoreWork: false,
+        scorePct: 0,
+        correctCount: 0,
+        totalCount: questions.length,
+      );
       for (final question in questions) {
-        completed = await api.answerQuestion(
+        last = await api.answerQuestion(
           taskId: taskId,
           questionId: question.id,
           optionId: answers[question.id]!,
         );
       }
-      if (!completed) {
-        _error = 'Answers were saved, but the task is not yet complete.';
-        notifyListeners();
-        return false;
-      }
 
-      _tasks = <Task>[...await api.tasks(), ..._mockTasks.values];
+      if (last.passed) {
+        _tasks = <Task>[...await api.tasks(), ..._mockTasks.values];
+        unawaited(_notifications?.syncAll(_tasks) ?? Future<void>.value());
+      }
       _error = null;
-      unawaited(_notifications?.syncAll(_tasks) ?? Future<void>.value());
       notifyListeners();
-      return true;
+      return last;
     } on ApiException catch (e) {
       _error = e.message;
       notifyListeners();
-      return false;
+      return QuizSubmitResult(
+        saved: false,
+        passed: false,
+        needsMoreWork: false,
+        scorePct: 0,
+        correctCount: 0,
+        totalCount: questions.length,
+        errorMessage: e.message,
+      );
     }
   }
 

@@ -42,9 +42,8 @@ class ApiClient {
     String path, {
     Map<String, String>? query,
   }) async {
-    final headers = await _headers();
     final response = await _send(
-      () => _http.get(_uri(path, query), headers: headers),
+      () async => _http.get(_uri(path, query), headers: await _headers()),
     );
     return _decodeMap(response);
   }
@@ -53,9 +52,8 @@ class ApiClient {
     String path, {
     Map<String, String>? query,
   }) async {
-    final headers = await _headers();
     final response = await _send(
-      () => _http.get(_uri(path, query), headers: headers),
+      () async => _http.get(_uri(path, query), headers: await _headers()),
     );
     return _decodeList(response);
   }
@@ -74,11 +72,10 @@ class ApiClient {
     Map<String, dynamic>? body,
     Duration? timeout,
   }) async {
-    final headers = await _headers(json: true);
     final response = await _send(
-      () => _http.post(
+      () async => _http.post(
         _uri(path),
-        headers: headers,
+        headers: await _headers(json: true),
         body: jsonEncode(body ?? <String, dynamic>{}),
       ),
       timeout: timeout,
@@ -135,11 +132,10 @@ class ApiClient {
     bool skipRefresh = false,
     Duration? timeout,
   }) async {
-    final headers = await _headers(json: true);
     final response = await _send(
-      () => _http.post(
+      () async => _http.post(
         _uri(path),
-        headers: headers,
+        headers: await _headers(json: true),
         body: jsonEncode(body ?? <String, dynamic>{}),
       ),
       skipRefresh: skipRefresh,
@@ -170,11 +166,10 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final headers = await _headers(json: body != null);
     final response = await _send(
-      () => _http.patch(
+      () async => _http.patch(
         _uri(path),
-        headers: headers,
+        headers: await _headers(json: body != null),
         body: body != null ? jsonEncode(body) : null,
       ),
     );
@@ -182,9 +177,8 @@ class ApiClient {
   }
 
   Future<void> delete(String path) async {
-    final headers = await _headers();
     final response = await _send(
-      () => _http.delete(_uri(path), headers: headers),
+      () async => _http.delete(_uri(path), headers: await _headers()),
     );
     _throwIfError(response);
   }

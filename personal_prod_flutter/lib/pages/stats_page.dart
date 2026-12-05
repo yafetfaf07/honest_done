@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/goals_page.dart';
+import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/load_state.dart';
 
@@ -178,6 +180,13 @@ class _StatsPageState extends State<StatsPage> {
                   deepWorkPct: data?.deepWorkPct ?? 0,
                   taskSwitchingPct: data?.taskSwitchingPct ?? 0,
                   idleTimePct: data?.idleTimePct ?? 0,
+                ),
+                const SizedBox(height: 18),
+                _HonestCheckAnalyticsCard(
+                  accuracyPct: data?.quizAccuracyPct ?? 0,
+                  answeredCount: data?.quizAnsweredCount ?? 0,
+                  needsReviewCount: data?.needsReviewTasksCount ?? 0,
+                  advice: data?.quizAdvice ?? '',
                 ),
               ],
             ),
@@ -619,6 +628,134 @@ class _QualityRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+class _HonestCheckAnalyticsCard extends StatelessWidget {
+  const _HonestCheckAnalyticsCard({
+    required this.accuracyPct,
+    required this.answeredCount,
+    required this.needsReviewCount,
+    required this.advice,
+  });
+
+  final int accuracyPct;
+  final int answeredCount;
+  final int needsReviewCount;
+  final String advice;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final coach = coachInfoFromId(context.watch<AuthProvider>().user?.coachType);
+    final needsMore = needsReviewCount > 0 || (answeredCount > 0 && accuracyPct < 50);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: needsMore ? const Color(0xFFFCA5A5) : p.border,
+          width: needsMore ? 1.4 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CoachMascot(coachId: coach.id, size: 36),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Honest Check Accuracy',
+                      style: _t(17, FontWeight.w800, p.ink),
+                    ),
+                    Text(
+                      answeredCount == 0
+                          ? 'Answer task quizzes to track mastery'
+                          : '$answeredCount questions answered',
+                      style: _t(12, FontWeight.w500, p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                answeredCount == 0 ? '—' : '$accuracyPct%',
+                style: _t(
+                  22,
+                  FontWeight.w800,
+                  needsMore ? const Color(0xFFDC2626) : p.amberDeep,
+                ),
+              ),
+            ],
+          ),
+          if (answeredCount > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: (accuracyPct / 100).clamp(0.0, 1.0),
+                minHeight: 7,
+                backgroundColor: p.track,
+                valueColor: AlwaysStoppedAnimation(
+                  needsMore ? const Color(0xFFDC2626) : p.amber,
+                ),
+              ),
+            ),
+          ],
+          if (needsMore) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.isDark
+                    ? const Color(0xFF2B1416)
+                    : const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.trending_up_rounded,
+                    size: 18,
+                    color: Color(0xFFEF4444),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Need to do more',
+                          style: _t(13, FontWeight.w800, const Color(0xFFEF4444)),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          advice.isNotEmpty
+                              ? advice
+                              : 'You scored under 50% on recent checks. Review those tasks and retake the quiz.',
+                          style: _t(12, FontWeight.w500, p.muted, h: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

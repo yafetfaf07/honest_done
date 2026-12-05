@@ -102,10 +102,23 @@ func (a *AnswerService) AnswerQuestion(ctx context.Context, taskId string, quest
 	if err != nil {
 		return nil, err
 	}
+	correct, err := a.questionRep.CountCorrectAnsweredByTaskId(ctx, taskId)
+	if err != nil {
+		return nil, err
+	}
 
-	// Only flip to completed when every question has an answer. A task with
-	// zero questions is never auto-completed by answering.
-	taskCompleted := total > 0 && answered >= total
+	scorePct := 0
+	if total > 0 {
+		scorePct = int((correct*100 + total/2) / total)
+	}
+
+	// Only flip to completed when every question has an answer AND the user
+	// scored at least 50%. Below 50% keeps the task pending and flags it for
+	// review in analytics ("need to do more").
+	allAnswered := total > 0 && answered >= total
+	passed := allAnswered && correct*2 >= total
+	needsMoreWork := allAnswered && !passed
+	taskCompleted := passed
 	if taskCompleted {
 		if _, err := a.taskRep.UpdateTaskStatus(ctx, taskId, dtos.TaskStatusCompleted); err != nil {
 			return nil, err
@@ -116,7 +129,11 @@ func (a *AnswerService) AnswerQuestion(ctx context.Context, taskId string, quest
 		TaskId:        taskId,
 		QuestionId:    questionId,
 		AnsweredCount: answered,
+		CorrectCount:  correct,
 		TotalCount:    total,
+		ScorePct:      scorePct,
+		Passed:        passed,
+		NeedsMoreWork: needsMoreWork,
 		TaskCompleted: taskCompleted,
 	}, nil
 }

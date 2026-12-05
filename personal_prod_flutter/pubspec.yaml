@@ -43,6 +43,9 @@ dependencies:
 
   # Picks the optional file in the "new goal" modal.
   file_picker: ^10.3.3
+
+  # Native Google Sign-In (returns an ID token verified by the Go backend).
+  google_sign_in: ^6.2.2
   # Scheduled local reminders. Pinned to 22.3.1 rather than the latest
   # because master's plugin build uses `compileSdk 37`, which this app does not
   # have installed; 22.3.1 builds against `compileSdk 36`, matching

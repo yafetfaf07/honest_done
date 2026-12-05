@@ -31,9 +31,11 @@ func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHa
 	{
 		userApi.POST("/register", userHandler.Register())
 		userApi.POST("/login", userHandler.Login())
+		userApi.POST("/oauth/google", userHandler.GoogleOAuth())
 		userApi.POST("/refresh", userHandler.Refresh())
 		userApi.POST("/logout", userHandler.Logout())
 		userApi.GET("/me", authMiddleware, userHandler.Me())
+		userApi.PATCH("/coach", authMiddleware, userHandler.UpdateCoach())
 		userApi.GET("/openrouter-key", authMiddleware, openRouterHandler.GetKeyStatus())
 		userApi.POST("/openrouter-key", authMiddleware, openRouterHandler.SaveKey())
 		userApi.DELETE("/openrouter-key", authMiddleware, openRouterHandler.DeleteKey())
@@ -58,6 +60,7 @@ func SetupRouter(userHandler *handlers.Userhandler, taskHandler *handlers.TaskHa
 	{
 		goalApi.POST("/create", authMiddleware, goalHandler.AddGoalHandler(redisClient))
 		goalApi.GET("/getGoal", authMiddleware, middleware.RedisCacheMiddleWare(redisClient, 5*time.Minute), goalHandler.GetGoalsByUserIdHandler())
+		goalApi.PATCH("/:id", authMiddleware, goalHandler.UpdateGoalHandler(redisClient))
 		goalApi.DELETE("/:id", authMiddleware, goalHandler.DeleteGoalHandler(redisClient))
 	}
 

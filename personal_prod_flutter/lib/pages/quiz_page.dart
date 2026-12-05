@@ -19,7 +19,7 @@ class QuizPage extends StatefulWidget {
   final String taskId;
   final String taskTitle;
   final List<Question> questions;
-  final Future<bool> Function(
+  final Future<QuizSubmitResult> Function(
     String taskId,
     List<Question> questions,
     Map<String, String> answers,
@@ -33,15 +33,18 @@ class QuizPage extends StatefulWidget {
 class _QuizPageState extends State<QuizPage> {
   final Map<String, String> _answers = <String, String>{};
   bool _submitting = false;
-  bool _submitted = false;
+  QuizSubmitResult? _result;
   String? _error;
+
+  bool get _submitted => _result?.passed == true;
+  bool get _needsMoreWork => _result?.needsMoreWork == true;
 
   Future<void> _submit() async {
     setState(() {
       _submitting = true;
       _error = null;
     });
-    final success = await widget.onSubmit(
+    final res = await widget.onSubmit(
       widget.taskId,
       widget.questions,
       Map<String, String>.unmodifiable(_answers),
@@ -49,8 +52,21 @@ class _QuizPageState extends State<QuizPage> {
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      _submitted = success;
-      if (!success) _error = 'Could not save your answers. Please try again.';
+      if (!res.saved) {
+        _result = null;
+        _error =
+            res.errorMessage ?? 'Could not save your answers. Please try again.';
+      } else {
+        _result = res;
+      }
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _answers.clear();
+      _result = null;
+      _error = null;
     });
   }
 
@@ -183,8 +199,47 @@ class _QuizPageState extends State<QuizPage> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              context.s.quizSavedMsg,
+                              'Passed (${_result!.scorePct}% · ${_result!.correctCount}/${_result!.totalCount})! ${context.s.quizSavedMsg}',
                               style: _t(13, FontWeight.w700, p.ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_needsMoreWork)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Color(0xFFB91C1C),
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Need to do more (${_result!.scorePct}% · ${_result!.correctCount}/${_result!.totalCount})',
+                                  style: _t(14, FontWeight.w800,
+                                      const Color(0xFF991B1B)),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'You need at least 50% correct to complete this task. Review the material and try again.',
+                                  style: _t(12, FontWeight.w500,
+                                      const Color(0xFFB91C1C),
+                                      h: 1.4),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -224,9 +279,11 @@ class _QuizPageState extends State<QuizPage> {
                       ? null
                       : _submitted
                           ? () => Navigator.of(context).pop(true)
-                          : answered == total
-                              ? _submit
-                              : null,
+                          : _needsMoreWork
+                              ? _retry
+                              : answered == total
+                                  ? _submit
+                                  : null,
                   child: _submitting
                       ? SizedBox(
                           width: 20,
@@ -237,11 +294,17 @@ class _QuizPageState extends State<QuizPage> {
                           ),
                         )
                       : Text(
-                          _submitted ? context.s.done : context.s.submitAnswers,
+                          _submitted
+                              ? context.s.done
+                              : _needsMoreWork
+                                  ? 'Try Again'
+                                  : context.s.submitAnswers,
                           style: _t(
                             15,
                             FontWeight.w800,
-                            answered == total || _submitted ? submitFg : p.faint,
+                            answered == total || _submitted || _needsMoreWork
+                                ? submitFg
+                                : p.faint,
                           ),
                         ),
                 ),

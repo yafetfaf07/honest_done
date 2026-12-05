@@ -126,11 +126,15 @@ func (g *TaskGenerator) GenerateTasks(ctx context.Context, dto *dtos.GenerateTas
 		}
 	}
 
+	prefHour, prefMinute := parsePreferredTime(goal.PreferredTaskTime)
+
 	tasks := make([]*entities.Task, 0, count)
 	for i := 0; i < count; i++ {
 		dayOffset := i * daysLeft / count
 		day := start.AddDate(0, 0, dayOffset)
-		scheduleTime := day.Add(9*time.Hour + time.Duration(i%5)*2*time.Hour)
+		// If multiple tasks land on the same day, space them by 1 minute so
+		// the (goal_id, schedule_time) unique index is never violated.
+		scheduleTime := day.Add(time.Duration(prefHour)*time.Hour + time.Duration(prefMinute+i)*time.Minute)
 		end := day.Add(24*time.Hour - time.Minute)
 		if end.After(goal.TargetDate) {
 			end = goal.TargetDate
@@ -181,14 +185,17 @@ func (g *TaskGenerator) generatePlanWithAI(
 	materialMarkdown string,
 	count int,
 ) (*aiGeneratedPlan, error) {
+	coachRule := coachPromptRule(goal.CoachType)
 	systemPrompt := fmt.Sprintf(
 		`You are a concise study-plan generator. Return ONLY valid JSON (no markdown fences, no commentary) matching:
 {"tasks":[{"title":"short actionable task","questions":[{"text":"question testing understanding","options":[{"text":"option A","is_correct":true},{"text":"option B","is_correct":false},{"text":"option C","is_correct":false}]}]}]}
 Rules:
 - Generate exactly %d progressive tasks.
 - Each task must have 3 multiple-choice questions with 3 options each and exactly 1 correct option.
-- Ground tasks and quizzes directly in the provided study material when present.`,
+- Ground tasks and quizzes directly in the provided study material when present.
+- Coach difficulty & style: %s`,
 		count,
+		coachRule,
 	)
 
 	var userPrompt strings.Builder
@@ -329,6 +336,32 @@ func (g *TaskGenerator) seedMockQuestions(ctx context.Context, tasks []entities.
 		}
 	}
 	return nil
+}
+
+func parsePreferredTime(raw string) (hour int, minute int) {
+	parts := strings.Split(strings.TrimSpace(raw), ":")
+	if len(parts) != 2 {
+		return 18, 0
+	}
+	var h, m int
+	if _, err := fmt.Sscanf(parts[0], "%d", &h); err != nil || h < 0 || h > 23 {
+		return 18, 0
+	}
+	if _, err := fmt.Sscanf(parts[1], "%d", &m); err != nil || m < 0 || m > 59 {
+		return 18, 0
+	}
+	return h, m
+}
+
+func coachPromptRule(coachType string) string {
+	switch entities.NormalizeCoach(coachType) {
+	case entities.CoachSunny:
+		return "Friendly & low-pressure (Sunny). Keep questions approachable, foundational, and encouraging with clear conceptual recall."
+	case entities.CoachGrind:
+		return "Strict & relentless (Grind). Make questions challenging, edge-case focused, and require deep applied mastery with plausible distractors."
+	default:
+		return "Balanced & steady pressure (Spark). Mix solid conceptual checks with practical application questions of moderate difficulty."
+	}
 }
 
 func today() time.Time {

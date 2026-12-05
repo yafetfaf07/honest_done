@@ -60,6 +60,14 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    final ok = await context.read<AuthProvider>().loginWithGoogle();
+    if (ok && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   InputDecoration _fieldDecoration(
     HonestDoneThemeColors p,
     AppColors colors, {
@@ -345,6 +353,75 @@ class _RegisterPageState extends State<RegisterPage> {
                                                   ),
                                                 ],
                                               ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                Row(
+                                  children: [
+                                    Expanded(child: Divider(color: p.border)),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12),
+                                      child: Text(
+                                        'OR',
+                                        style: _t(11, FontWeight.w700, p.faint,
+                                            ls: 1.2),
+                                      ),
+                                    ),
+                                    Expanded(child: Divider(color: p.border)),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                PressScale(
+                                  onTap: auth.busy ? null : _signInWithGoogle,
+                                  pressedScale: 0.97,
+                                  child: AnimatedOpacity(
+                                    opacity: auth.busy ? 0.6 : 1.0,
+                                    duration: const Duration(milliseconds: 160),
+                                    child: Container(
+                                      width: double.infinity,
+                                      height: 52,
+                                      decoration: BoxDecoration(
+                                        color: p.surfaceMuted,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                            color: p.border, width: 1.2),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Container(
+                                            width: 24,
+                                            height: 24,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border:
+                                                  Border.all(color: p.border),
+                                            ),
+                                            child: Center(
+                                              child: Text(
+                                                'G',
+                                                style: GoogleFonts.outfit(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                  color:
+                                                      const Color(0xFF4285F4),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            'Continue with Google',
+                                            style:
+                                                _t(14, FontWeight.w700, p.ink),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),

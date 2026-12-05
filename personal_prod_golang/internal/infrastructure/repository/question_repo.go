@@ -141,6 +141,71 @@ func (q *questionRepository) CountAnsweredByTaskId(ctx context.Context, taskId s
 	return count, nil
 }
 
+// CountCorrectAnsweredByTaskId returns how many questions on a task currently
+// have a selected option marked is_correct = true.
+func (q *questionRepository) CountCorrectAnsweredByTaskId(ctx context.Context, taskId string) (int64, error) {
+	todoId, err := uuid.Parse(taskId)
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	err = q.db.WithContext(ctx).
+		Model(&dbmodels.SelectedQuestionOptionDB{}).
+		Joins("JOIN question_dbs ON question_dbs.id = selected_question_options.question_id").
+		Joins("JOIN question_options ON question_options.id = selected_question_options.option_id").
+		Where("question_dbs.todo_id = ? AND question_options.is_correct = ?", todoId, true).
+		Count(&count).Error
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// GetUserQuizAnalytics computes overall quiz accuracy and how many tasks
+// currently have a completed quiz attempt scoring under 50%.
+func (q *questionRepository) GetUserQuizAnalytics(ctx context.Context, userId string) (entities.QuizAnalytics, error) {
+	uid, err := uuid.Parse(userId)
+	if err != nil {
+		return entities.QuizAnalytics{}, err
+	}
+
+	type taskQuizRow struct {
+		TodoID   uuid.UUID
+		Total    int
+		Answered int
+		Correct  int
+	}
+	var rows []taskQuizRow
+	err = q.db.WithContext(ctx).
+		Table("question_dbs").
+		Select(`
+			question_dbs.todo_id AS todo_id,
+			COUNT(DISTINCT question_dbs.id) AS total,
+			COUNT(DISTINCT selected_question_options.question_id) AS answered,
+			COUNT(DISTINCT CASE WHEN question_options.is_correct = true THEN selected_question_options.question_id END) AS correct
+		`).
+		Joins("JOIN todo_task_dbs ON todo_task_dbs.id = question_dbs.todo_id AND todo_task_dbs.deleted_at IS NULL").
+		Joins("JOIN goals ON goals.id = todo_task_dbs.goal_id AND goals.deleted_at IS NULL").
+		Joins("LEFT JOIN selected_question_options ON selected_question_options.question_id = question_dbs.id AND selected_question_options.deleted_at IS NULL").
+		Joins("LEFT JOIN question_options ON question_options.id = selected_question_options.option_id AND question_options.deleted_at IS NULL").
+		Where("goals.user_id = ? AND question_dbs.deleted_at IS NULL", uid).
+		Group("question_dbs.todo_id").
+		Scan(&rows).Error
+	if err != nil {
+		return entities.QuizAnalytics{}, err
+	}
+
+	var out entities.QuizAnalytics
+	for _, r := range rows {
+		out.AnsweredQuestions += r.Answered
+		out.CorrectQuestions += r.Correct
+		if r.Total > 0 && r.Answered >= r.Total && r.Correct*2 < r.Total {
+			out.NeedsReviewTasks++
+		}
+	}
+	return out, nil
+}
+
 // RecordAnswer stores the user's chosen option for a question. Re-answering
 // replaces the previous choice so the answered count stays accurate.
 func (q *questionRepository) RecordAnswer(ctx context.Context, questionId string, optionId string) error {

@@ -29,7 +29,16 @@ type RefreshTokenRequest struct {
 }
 
 type MeResponse struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	CoachType string `json:"coach_type"`
+}
+
+type UpdateCoachRequest struct {
+	CoachType string `json:"coach_type" binding:"required"`
+}
+
+type GoogleOAuthRequest struct {
+	IDToken string `json:"id_token" binding:"required"`
 }

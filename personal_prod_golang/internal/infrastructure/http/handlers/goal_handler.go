@@ -51,6 +51,47 @@ func (h *GoalHandler) AddGoalHandler(redis *redis.Client) gin.HandlerFunc {
 	}
 }
 
+// UpdateGoalHandler updates a goal's editable fields (name, description,
+// target_date, preferred_task_time). Existing coach_type is preserved.
+func (h *GoalHandler) UpdateGoalHandler(redis *redis.Client) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		defer cancel()
+
+		goalId := c.Param("id")
+		userId := c.GetString("user_id")
+
+		var request dtos.UpdateGoalRequest
+		if err := c.ShouldBindBodyWithJSON(&request); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		res, err := h.goalService.UpdateGoal(ctx, goalId, &request, userId)
+		if err != nil {
+			switch {
+			case errors.Is(err, usecase.ErrGoalForbidden):
+				c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+			case errors.Is(err, usecase.ErrGoalNotFound):
+				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			case errors.Is(err, usecase.ErrGoalIdEmpty):
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			default:
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			}
+			return
+		}
+
+		if err := redis.Del(ctx,
+			middleware.CacheKey(userId, goalListCachePath),
+			middleware.CacheKey(userId, insightsWeeklyCachePath),
+		).Err(); err != nil {
+			log.Printf("failed to invalidate goal cache: %v", err)
+		}
+		c.JSON(http.StatusOK, res)
+	}
+}
+
 // DeleteGoalHandler removes a goal and everything under it.
 func (h *GoalHandler) DeleteGoalHandler(redis *redis.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {

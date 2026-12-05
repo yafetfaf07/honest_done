@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
+import 'package:personal_prod/models/models.dart';
+import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 
 const _bg = HonestDonePalette.bg;
@@ -34,9 +37,11 @@ TextStyle _t(double size, FontWeight w, Color c, {double? h, double? ls}) =>
 ///
 /// Resolves to `true` when a goal was created.
 class AddGoalSheet extends StatefulWidget {
-  const AddGoalSheet({super.key});
+  const AddGoalSheet({super.key, this.existingGoal});
 
-  static Future<bool?> show(BuildContext context) {
+  final Goal? existingGoal;
+
+  static Future<bool?> show(BuildContext context, {Goal? existingGoal}) {
     final p = context.hd;
     return showModalBottomSheet<bool>(
       context: context,
@@ -46,7 +51,7 @@ class AddGoalSheet extends StatefulWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => const AddGoalSheet(),
+      builder: (_) => AddGoalSheet(existingGoal: existingGoal),
     );
   }
 
@@ -63,9 +68,50 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
 
   int _step = 0;
   DateTime? _targetDate;
+  TimeOfDay _preferredTime = const TimeOfDay(hour: 18, minute: 0);
   bool _dateError = false;
   PlatformFile? _file;
   bool _submitting = false;
+
+  bool get _isEditing => widget.existingGoal != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingGoal;
+    if (existing != null) {
+      _name.text = existing.name;
+      _description.text = existing.description;
+      _targetDate = existing.targetDate;
+      _preferredTime = _parseTime(existing.preferredTaskTime);
+    }
+  }
+
+  static TimeOfDay _parseTime(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length == 2) {
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null && h >= 0 && h < 24 && m >= 0 && m < 60) {
+        return TimeOfDay(hour: h, minute: m);
+      }
+    }
+    return const TimeOfDay(hour: 18, minute: 0);
+  }
+
+  String get _preferredTimeHHMM =>
+      '${_preferredTime.hour.toString().padLeft(2, '0')}:${_preferredTime.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickPreferredTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _preferredTime,
+      helpText: 'Daily time to complete tasks',
+    );
+    if (picked != null) {
+      setState(() => _preferredTime = picked);
+    }
+  }
 
   @override
   void dispose() {
@@ -97,7 +143,32 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
     setState(() => _dateError = _targetDate == null);
     if (!valid || _targetDate == null) return;
     FocusScope.of(context).unfocus();
+    if (_isEditing) {
+      _saveEdit();
+      return;
+    }
     setState(() => _step = 1);
+  }
+
+  Future<void> _saveEdit() async {
+    setState(() => _submitting = true);
+    final goals = context.read<GoalsProvider>();
+    final ok = await goals.update(
+      goalId: widget.existingGoal!.id,
+      name: _name.text.trim(),
+      description: _description.text.trim(),
+      targetDate: _targetDate!,
+      preferredTaskTime: _preferredTimeHHMM,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(goals.error ?? 'Could not update that goal.')),
+    );
   }
 
   static const _maxFileBytes = 10 * 1024 * 1024;
@@ -122,15 +193,16 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
   Future<void> _create() async {
     setState(() => _submitting = true);
     final goals = context.read<GoalsProvider>();
-    final ok = await goals.create(
+    final created = await goals.create(
       name: _name.text.trim(),
       description: _description.text.trim(),
       targetDate: _targetDate!,
+      preferredTaskTime: _preferredTimeHHMM,
     );
     if (!mounted) return;
     setState(() => _submitting = false);
 
-    if (ok) {
+    if (created != null) {
       Navigator.of(context).pop(true);
       return;
     }
@@ -161,8 +233,10 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            _StepBar(step: _step, total: _totalSteps),
+            if (!_isEditing) ...[
+              const SizedBox(height: 16),
+              _StepBar(step: _step, total: _totalSteps),
+            ],
             const SizedBox(height: 22),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -208,13 +282,62 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
         key: const ValueKey('step-details'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(context.s.setDestination,
+          Text(
+              _isEditing ? 'Edit goal' : context.s.setDestination,
               style: _t(26, FontWeight.w800, p.ink, h: 1.15)),
           const SizedBox(height: 8),
           Text(
-            context.s.setDestinationSub,
+            _isEditing
+                ? 'Update your goal details, target date, or preferred daily task time.'
+                : context.s.setDestinationSub,
             style: _t(14, FontWeight.w400, p.muted, h: 1.4),
           ),
+          if (!_isEditing) ...[
+            const SizedBox(height: 14),
+            Builder(
+              builder: (context) {
+                final coach = coachInfoFromId(
+                  context.watch<AuthProvider>().user?.coachType,
+                );
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: p.card,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Row(
+                    children: [
+                      CoachMascot(coachId: coach.id, size: 34),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Coach: ${coach.name} · ${coach.difficulty}',
+                              style: _t(13, FontWeight.w800, p.ink),
+                            ),
+                            Text(
+                              coach.pressureLabel,
+                              style: _t(11, FontWeight.w500, p.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PressScale(
+                        onTap: () => CoachPickerSheet.show(context),
+                        child: Text(
+                          'Change',
+                          style: _t(12, FontWeight.w800, p.amberDeep),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 20),
           TextFormField(
             controller: _name,
@@ -247,11 +370,25 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+          InkWell(
+            onTap: _pickPreferredTime,
+            borderRadius: BorderRadius.circular(10),
+            child: InputDecorator(
+              decoration: _field(context, 'Daily Task Time').copyWith(
+                suffixIcon: const Icon(Icons.schedule_rounded, size: 18),
+              ),
+              child: Text(
+                _preferredTime.format(context),
+                style: _t(15, FontWeight.w500, p.ink),
+              ),
+            ),
+          ),
           const SizedBox(height: 22),
           Align(
             alignment: Alignment.centerRight,
             child: PressScale(
-              onTap: _next,
+              onTap: _submitting ? null : _next,
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: p.isDark ? p.amber : HonestDonePalette.black,
@@ -262,15 +399,21 @@ class _AddGoalSheetState extends State<AddGoalSheet> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),
-                onPressed: _next,
-                child: Text(
-                  context.s.nextStep,
-                  style: _t(
-                    15,
-                    FontWeight.w700,
-                    p.isDark ? HonestDonePalette.black : Colors.white,
-                  ),
-                ),
+                onPressed: _submitting ? null : _next,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        _isEditing ? 'Save Changes' : context.s.nextStep,
+                        style: _t(
+                          15,
+                          FontWeight.w700,
+                          p.isDark ? HonestDonePalette.black : Colors.white,
+                        ),
+                      ),
               ),
             ),
           ),

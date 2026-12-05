@@ -14,5 +14,6 @@ type IGoalRepo interface {
 	GetGoalById(ctx context.Context, goalId string) (*entities.Goal, error)
 	GetTaskCountsByGoalIds(ctx context.Context, goalIds []string) ([]entities.GoalTaskCounts, error)
 	GetUserIdByGoalId(ctx context.Context, goalId string) (string, error)
+	Update(ctx context.Context, goal *entities.Goal) (*entities.Goal, error)
 	DeleteById(ctx context.Context, goalId string) error
 }

@@ -65,6 +65,14 @@ const String apiBaseUrl = String.fromEnvironment(
   defaultValue: 'http://127.0.0.1:8080',
 );
 
+/// Web OAuth Client ID from Google Cloud Console (same value as GOOGLE_CLIENT_ID
+/// in the Go backend `.env`). Pass via
+/// `--dart-define=GOOGLE_SERVER_CLIENT_ID=xxxx.apps.googleusercontent.com`.
+const String googleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+  defaultValue: '',
+);
+
 class FinchApp extends StatelessWidget {
   const FinchApp({
     super.key,

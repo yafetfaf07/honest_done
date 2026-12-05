@@ -54,6 +54,8 @@ func (g *GoalService) GetGoalByUserId(ctx context.Context, userId string) ([]dto
 			Name:               goal.Name,
 			Description:        goal.Description,
 			TargetDate:         goal.TargetDate,
+			CoachType:          entities.NormalizeCoach(goal.CoachType),
+			PreferredTaskTime:  goal.PreferredTaskTime,
 			Progress:           ProgressFromTasks(count.Completed, count.Total),
 			TaskCount:          count.Total,
 			CompletedTaskCount: count.Completed,

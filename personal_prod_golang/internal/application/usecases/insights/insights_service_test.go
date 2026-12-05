@@ -52,7 +52,10 @@ func (g *stubGoalRepo) GetTaskCountsByGoalIds(context.Context, []string) ([]enti
 	return g.counts, nil
 }
 func (g *stubGoalRepo) GetUserIdByGoalId(context.Context, string) (string, error) { return "", nil }
-func (g *stubGoalRepo) DeleteById(context.Context, string) error                  { return nil }
+func (g *stubGoalRepo) Update(context.Context, *entities.Goal) (*entities.Goal, error) {
+	return nil, nil
+}
+func (g *stubGoalRepo) DeleteById(context.Context, string) error { return nil }
 
 type stubTaskRepo struct {
 	tasks []entities.Task

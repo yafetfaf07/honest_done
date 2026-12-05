@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/api/api_exception.dart';
 import 'package:personal_prod/api/api_service.dart';
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/state/auth_provider.dart';
@@ -87,6 +88,8 @@ class ProfilePage extends StatelessWidget {
                   style: _t(13, FontWeight.w600, colors.dangerText),
                 ),
               ],
+              const SizedBox(height: 16),
+              const _CoachSettingsCard(),
               const SizedBox(height: 16),
               const _AppearanceCard(),
               const SizedBox(height: 16),
@@ -682,6 +685,102 @@ class _OpenRouterKeyCardState extends State<_OpenRouterKeyCard> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class _CoachSettingsCard extends StatelessWidget {
+  const _CoachSettingsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final coach = coachInfoFromId(context.watch<AuthProvider>().user?.coachType);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'HONEST COACH',
+                style: _t(10, FontWeight.w800, p.amberDeep, ls: 1.2),
+              ),
+              const Spacer(),
+              PressScale(
+                onTap: () => CoachPickerSheet.show(context),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: p.amberSoft,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: p.amberBorder),
+                  ),
+                  child: Text(
+                    'Change',
+                    style: _t(11, FontWeight.w800, p.amberDeep),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              CoachMascot(coachId: coach.id, size: 52),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          coach.name,
+                          style: _t(17, FontWeight.w800, p.ink),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: coach.badgeColor,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            coach.difficulty,
+                            style: _t(10, FontWeight.w800, coach.badgeTextColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      coach.pressureLabel,
+                      style: _t(12, FontWeight.w700, p.amberDeep),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Applies to newly created goals.',
+                      style: _t(11, FontWeight.w500, p.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

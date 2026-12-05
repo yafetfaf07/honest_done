@@ -37,6 +37,7 @@ class NotificationService {
   bool _exactAlarmsGranted = false;
   bool _permissionsRequested = false;
   Future<void>? _initFuture;
+  List<Task> _lastSyncedTasks = const <Task>[];
 
   bool get permissionGranted => _permissionGranted;
 
@@ -97,6 +98,12 @@ class NotificationService {
 
     _permissionGranted = await _requestNotificationPermission(android);
     _exactAlarmsGranted = await _ensureExactAlarmPermission(android);
+
+    // If tasks loaded before the user granted notification permission, schedule
+    // their alarms now that permission is active.
+    if (_permissionGranted && _lastSyncedTasks.isNotEmpty) {
+      await syncAll(_lastSyncedTasks);
+    }
   }
 
   Future<bool> _checkNotificationPermission(
@@ -187,13 +194,17 @@ class NotificationService {
     if (!_initialised || !_permissionGranted) return;
     if (task.isCompleted) return;
 
-    final fireAt = task.scheduleTime.toLocal().subtract(leadTime);
-    if (!fireAt.isAfter(DateTime.now())) return;
+    final now = DateTime.now();
+    final scheduled = task.scheduleTime.toLocal();
+    if (!scheduled.isAfter(now)) return;
+    final early = scheduled.subtract(leadTime);
+    final fireAt = early.isAfter(now) ? early : scheduled;
+    final title = early.isAfter(now) ? 'Task starting in 5 min' : 'Time for your task';
 
     try {
       await _plugin.zonedSchedule(
         id: notificationIdFor(task.id),
-        title: 'Task starting soon',
+        title: title,
         body: task.title,
         scheduledDate: tz.TZDateTime.from(fireAt, tz.local),
         notificationDetails: const NotificationDetails(
@@ -233,14 +244,15 @@ class NotificationService {
   /// the permission is withdrawn. Stale alarms for tasks that no longer exist
   /// or have already passed are cancelled first so they cannot fire late.
   Future<void> syncAll(List<Task> tasks) async {
+    _lastSyncedTasks = List<Task>.unmodifiable(tasks);
     if (!_initialised && _initFuture != null) await _initFuture;
     if (!_initialised) return;
 
+    final now = DateTime.now();
     final live = <int, Task>{};
     for (final task in tasks) {
       if (task.isCompleted) continue;
-      final fireAt = task.scheduleTime.toLocal().subtract(leadTime);
-      if (!fireAt.isAfter(DateTime.now())) continue;
+      if (!task.scheduleTime.toLocal().isAfter(now)) continue;
       live[notificationIdFor(task.id)] = task;
     }
 

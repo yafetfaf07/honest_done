@@ -33,11 +33,16 @@ type AnswerQuestionRequest struct {
 }
 
 // AnswerResponse reports quiz progress after an answer is recorded. When
-// TaskCompleted is true the task has been auto-marked complete.
+// TaskCompleted is true the user answered all questions with >= 50% accuracy
+// and the task was auto-marked complete.
 type AnswerResponse struct {
 	TaskId        string `json:"task_id"`
 	QuestionId    string `json:"question_id"`
 	AnsweredCount int64  `json:"answered_count"`
+	CorrectCount  int64  `json:"correct_count"`
 	TotalCount    int64  `json:"total_count"`
+	ScorePct      int    `json:"score_pct"`
+	Passed        bool   `json:"passed"`
+	NeedsMoreWork bool   `json:"needs_more_work"`
 	TaskCompleted bool   `json:"task_completed"`
 }

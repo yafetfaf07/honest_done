@@ -46,7 +46,13 @@ func main() {
 
 	// Use case passed repo as DI
 	userRepo := repository.NewUserRepo(db)
-	userUsecase := userusecase.NewUserService(userRepo, hashService, jwtService)
+	userIdentityRepo := repository.NewUserIdentityRepo(db)
+	googleVerifier := security.NewGoogleTokenVerifier(cfg.GoogleClientID)
+	if cfg.GoogleClientID == "" {
+		log.Printf("WARNING: GOOGLE_CLIENT_ID is unset; Google OAuth sign-in is disabled")
+	}
+	userUsecase := userusecase.NewUserService(userRepo, hashService, jwtService).
+		WithGoogleOAuth(userIdentityRepo, googleVerifier)
 	userHandler := handlers.NewUserHandler(userUsecase, jwtService)
 
 	secretEncryptor, err := security.NewSecretEncryptor(cfg.OpenRouterEncryptionKey)
@@ -71,7 +77,7 @@ func main() {
 	taskHandler := handlers.NewTaskHandler(taskUsecase, taskGenerator)
 
 	// Repo passed DB as DI
-	goalUsecase := goalusecase.NewGoalService(goalRepo)
+	goalUsecase := goalusecase.NewGoalService(goalRepo).WithUserRepo(userRepo)
 	goalHandler := handlers.NewGoalHandler(goalUsecase)
 
 	// Repo passed DB as DI
@@ -95,7 +101,7 @@ func main() {
 	focusUsecase := focususecase.NewFocusService(focusRepo, goalRepo, taskRepo)
 	focusHandler := handlers.NewFocusHandler(focusUsecase)
 
-	insightsUsecase := insightsusecase.NewInsightsService(focusRepo, goalRepo, taskRepo)
+	insightsUsecase := insightsusecase.NewInsightsService(focusRepo, goalRepo, taskRepo).WithQuestionRepo(questionRepo)
 	insightsHandler := handlers.NewInsightsHandler(insightsUsecase)
 
 	// Start the background task reminder scheduler

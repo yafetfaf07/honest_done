@@ -24,24 +24,32 @@ func (g *goalRepository) Create(ctx context.Context, goal *entities.Goal) (*enti
 	if err != nil {
 		return nil, err
 	}
+	prefTime := goal.PreferredTaskTime
+	if prefTime == "" {
+		prefTime = "18:00"
+	}
 	goal_db := dbmodels.GoalDB{
-		Name:        goal.Name,
-		Description: goal.Description,
-		UserID:      goal_id,
-		TargetDate:  goal.TargetDate,
+		Name:              goal.Name,
+		Description:       goal.Description,
+		UserID:            goal_id,
+		TargetDate:        goal.TargetDate,
+		CoachType:         entities.NormalizeCoach(goal.CoachType),
+		PreferredTaskTime: prefTime,
 	}
 	goal_db.ID = uuid.New()
 	if err := g.db.WithContext(ctx).Create(&goal_db).Error; err != nil {
 		return nil, err
 	}
 	return &entities.Goal{
-		ID:          goal_db.ID.String(),
-		Name:        goal_db.Name,
-		Description: goal_db.Description,
-		UserId:      goal_db.UserID.String(),
-		TargetDate:  goal_db.TargetDate,
-		Streak:      goal_db.Streak,
-		Progress:    goal_db.Progress,
+		ID:                goal_db.ID.String(),
+		Name:              goal_db.Name,
+		Description:       goal_db.Description,
+		UserId:            goal_db.UserID.String(),
+		TargetDate:        goal_db.TargetDate,
+		Streak:            goal_db.Streak,
+		Progress:          goal_db.Progress,
+		CoachType:         entities.NormalizeCoach(goal_db.CoachType),
+		PreferredTaskTime: goal_db.PreferredTaskTime,
 	}, nil
 }
 
@@ -60,13 +68,15 @@ func (t *goalRepository) GetGoalById(ctx context.Context, goalId string) (*entit
 		return nil, err
 	}
 	return &entities.Goal{
-		ID:          goal.ID.String(),
-		Name:        goal.Name,
-		Description: goal.Description,
-		UserId:      goal.UserID.String(),
-		TargetDate:  goal.TargetDate,
-		Streak:      goal.Streak,
-		Progress:    goal.Progress,
+		ID:                goal.ID.String(),
+		Name:              goal.Name,
+		Description:       goal.Description,
+		UserId:            goal.UserID.String(),
+		TargetDate:        goal.TargetDate,
+		Streak:            goal.Streak,
+		Progress:          goal.Progress,
+		CoachType:         entities.NormalizeCoach(goal.CoachType),
+		PreferredTaskTime: goal.PreferredTaskTime,
 	}, nil
 }
 
@@ -169,6 +179,42 @@ func (t *goalRepository) DeleteById(ctx context.Context, goalId string) error {
 	})
 }
 
+func (t *goalRepository) Update(ctx context.Context, goal *entities.Goal) (*entities.Goal, error) {
+	uuidGoalId, err := uuid.Parse(goal.ID)
+	if err != nil {
+		return nil, err
+	}
+	var row dbmodels.GoalDB
+	if err := t.db.WithContext(ctx).Where("id = ?", uuidGoalId).First(&row).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, interfaces.ErrNotFound
+		}
+		return nil, err
+	}
+	row.Name = goal.Name
+	row.Description = goal.Description
+	if !goal.TargetDate.IsZero() {
+		row.TargetDate = goal.TargetDate
+	}
+	if goal.PreferredTaskTime != "" {
+		row.PreferredTaskTime = goal.PreferredTaskTime
+	}
+	if err := t.db.WithContext(ctx).Save(&row).Error; err != nil {
+		return nil, err
+	}
+	return &entities.Goal{
+		ID:                row.ID.String(),
+		Name:              row.Name,
+		Description:       row.Description,
+		UserId:            row.UserID.String(),
+		TargetDate:        row.TargetDate,
+		Streak:            row.Streak,
+		Progress:          row.Progress,
+		CoachType:         entities.NormalizeCoach(row.CoachType),
+		PreferredTaskTime: row.PreferredTaskTime,
+	}, nil
+}
+
 func (t *goalRepository) GetGoalByUserId(ctx context.Context, userId string) ([]entities.Goal, error) {
 	var goals []dbmodels.GoalDB
 	goalsEntity := make([]entities.Goal, 0, len(goals))
@@ -178,13 +224,19 @@ func (t *goalRepository) GetGoalByUserId(ctx context.Context, userId string) ([]
 	}
 
 	for _, goal := range goals {
+		pref := goal.PreferredTaskTime
+		if pref == "" {
+			pref = "18:00"
+		}
 		goalsEntity = append(goalsEntity, entities.Goal{
-			ID:          goal.ID.String(),
-			Name:        goal.Name,
-			Description: goal.Description,
-			TargetDate:  goal.TargetDate,
-			Streak:      goal.Streak,
-			Progress:    goal.Progress,
+			ID:                goal.ID.String(),
+			Name:              goal.Name,
+			Description:       goal.Description,
+			TargetDate:        goal.TargetDate,
+			Streak:            goal.Streak,
+			Progress:          goal.Progress,
+			CoachType:         entities.NormalizeCoach(goal.CoachType),
+			PreferredTaskTime: pref,
 		})
 	}
 	return goalsEntity, nil

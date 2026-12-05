@@ -41,19 +41,49 @@ class GoalsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> create({
+  Future<Goal?> create({
     required String name,
     required String description,
     required DateTime targetDate,
+    String preferredTaskTime = '18:00',
   }) async {
     try {
       final goal = await api.createGoal(
         name: name,
         description: description,
         targetDate: targetDate,
+        preferredTaskTime: preferredTaskTime,
       );
       _goals = <Goal>[..._goals, goal];
       _state = LoadState.ready;
+      _error = null;
+      notifyListeners();
+      return goal;
+    } on ApiException catch (e) {
+      _error = e.message;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> update({
+    required String goalId,
+    required String name,
+    required String description,
+    required DateTime targetDate,
+    String preferredTaskTime = '18:00',
+  }) async {
+    try {
+      final updated = await api.updateGoal(
+        goalId: goalId,
+        name: name,
+        description: description,
+        targetDate: targetDate,
+        preferredTaskTime: preferredTaskTime,
+      );
+      _goals = _goals
+          .map((g) => g.id == goalId ? updated : g)
+          .toList(growable: false);
       _error = null;
       notifyListeners();
       return true;

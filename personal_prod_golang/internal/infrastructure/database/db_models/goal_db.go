@@ -14,8 +14,10 @@ type GoalDB struct {
 	User        UserDB       `gorm:"foreignKey:UserID"`
 	Tasks       []TodoTaskDB `gorm:"foreignKey:GoalID"`
 	Progress    int          `gorm:"not null; default:0"`
-	TargetDate  time.Time
-	Streak      int `gorm:"not null; default:0"`
+	TargetDate        time.Time
+	Streak            int    `gorm:"not null; default:0"`
+	CoachType         string `gorm:"not null; default:'spark'"`
+	PreferredTaskTime string `gorm:"not null; default:'18:00'"`
 }
 
 func (GoalDB) TableName() string {

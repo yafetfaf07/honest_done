@@ -8,6 +8,12 @@ type DailyFocusPoint struct {
 	FocusedSeconds int
 }
 
+type QuizAnalytics struct {
+	AnsweredQuestions int
+	CorrectQuestions  int
+	NeedsReviewTasks  int
+}
+
 type WeeklyInsights struct {
 	WeekStart                time.Time
 	WeekEnd                  time.Time

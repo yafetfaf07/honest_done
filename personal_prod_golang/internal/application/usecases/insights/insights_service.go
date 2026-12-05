@@ -3,6 +3,7 @@ package insights
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -20,10 +21,11 @@ var (
 )
 
 type InsightsService struct {
-	focusRepo interfaces.IFocusSessionRepo
-	goalRepo  interfaces.IGoalRepo
-	taskRepo  interfaces.ITaskRepo
-	now       func() time.Time
+	focusRepo    interfaces.IFocusSessionRepo
+	goalRepo     interfaces.IGoalRepo
+	taskRepo     interfaces.ITaskRepo
+	questionRepo interfaces.IQuestionRepo
+	now          func() time.Time
 }
 
 func NewInsightsService(
@@ -37,6 +39,11 @@ func NewInsightsService(
 		taskRepo:  taskRepo,
 		now:       time.Now,
 	}
+}
+
+func (s *InsightsService) WithQuestionRepo(questionRepo interfaces.IQuestionRepo) *InsightsService {
+	s.questionRepo = questionRepo
+	return s
 }
 
 func (s *InsightsService) GetWeeklyInsights(ctx context.Context, userID string, weekStartParam string) (*dtos.WeeklyInsightsResponse, error) {
@@ -192,6 +199,31 @@ func (s *InsightsService) GetWeeklyInsights(ctx context.Context, userID string, 
 	// 6. Streak
 	streak := computeStreak(activeDays, nowLocal)
 
+	// 7. Quiz verification analytics ("need to do more" when < 50% accuracy)
+	var quizAccPct, quizAnswered, needsReview int
+	quizAdvice := ""
+	if s.questionRepo != nil {
+		if qa, qErr := s.questionRepo.GetUserQuizAnalytics(ctx, userID); qErr == nil {
+			quizAnswered = qa.AnsweredQuestions
+			needsReview = qa.NeedsReviewTasks
+			if qa.AnsweredQuestions > 0 {
+				quizAccPct = int(math.Round(float64(qa.CorrectQuestions) / float64(qa.AnsweredQuestions) * 100))
+			}
+			if needsReview > 0 {
+				unit := "task"
+				if needsReview > 1 {
+					unit = "tasks"
+				}
+				quizAdvice = fmt.Sprintf(
+					"You need to do more on %d %s (scored under 50%%). Review the material and retake the Honest Check.",
+					needsReview, unit,
+				)
+			} else if quizAnswered > 0 && quizAccPct < 50 {
+				quizAdvice = "Your overall Honest Check accuracy is under 50%. Slow down and review before marking tasks done."
+			}
+		}
+	}
+
 	return &dtos.WeeklyInsightsResponse{
 		WeekStart:                weekStart,
 		WeekEnd:                  weekEnd.Add(-time.Second),
@@ -209,6 +241,10 @@ func (s *InsightsService) GetWeeklyInsights(ctx context.Context, userID string, 
 		DeepWorkPct:              deepPct,
 		TaskSwitchingPct:         switchPct,
 		IdleTimePct:              idlePct,
+		QuizAccuracyPct:          quizAccPct,
+		QuizAnsweredCount:        quizAnswered,
+		NeedsReviewTasksCount:    needsReview,
+		QuizAdvice:               quizAdvice,
 	}, nil
 }
 

@@ -2,9 +2,12 @@ package usecases
 
 import (
 	"context"
+	"errors"
 
 	"github.com/yafetfaf07/personal_prod.git/internal/application/dtos"
 )
+
+var ErrOAuthOnlyAccount = errors.New("this account uses Google sign-in")
 
 func (u *UserService) EmailExists(ctx context.Context, email string) (bool, error) {
 	return u.userRepo.UserExists(ctx, email)
@@ -14,6 +17,10 @@ func (u *UserService) Login(ctx context.Context, dto *dtos.LoginUser) (*dtos.Cre
 	user, err := u.userRepo.FindByEmail(ctx, dto.Email)
 	if err != nil {
 		return nil, err
+	}
+
+	if user.Password == "" {
+		return nil, ErrOAuthOnlyAccount
 	}
 
 	err = u.hashService.ComparePassword(user.Password, dto.Password)

@@ -13,6 +13,7 @@ type Config struct {
 	Port                    string
 	JWTSecret               string
 	OpenRouterEncryptionKey string
+	GoogleClientID          string
 }
 
 func findEnvFile() string {
@@ -53,6 +54,7 @@ func Load() (*Config, error) {
 		RedisAddr:               os.Getenv("REDIS_ADDR"),
 		JWTSecret:               os.Getenv("JWT_SECRET"),
 		OpenRouterEncryptionKey: os.Getenv("OPENROUTER_ENCRYPTION_KEY"),
+		GoogleClientID:          os.Getenv("GOOGLE_CLIENT_ID"),
 	}
 
 	return config, nil

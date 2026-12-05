@@ -25,4 +25,8 @@ type WeeklyInsightsResponse struct {
 	DeepWorkPct              int                  `json:"deep_work_pct"`
 	TaskSwitchingPct         int                  `json:"task_switching_pct"`
 	IdleTimePct              int                  `json:"idle_time_pct"`
+	QuizAccuracyPct          int                  `json:"quiz_accuracy_pct"`
+	QuizAnsweredCount        int                  `json:"quiz_answered_count"`
+	NeedsReviewTasksCount    int                  `json:"needs_review_tasks_count"`
+	QuizAdvice               string               `json:"quiz_advice"`
 }

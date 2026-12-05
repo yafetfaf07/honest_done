@@ -4,18 +4,21 @@ import '../api/api_exception.dart';
 import '../api/api_service.dart';
 import '../api/token_claims.dart';
 import '../models/models.dart';
+import '../services/google_auth_service.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
 
 /// Owns the session: who is signed in, and the tokens backing that.
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required this.api}) {
+  AuthProvider({required this.api, GoogleAuthService? googleAuth})
+      : _googleAuth = googleAuth ?? GoogleAuthService() {
     // A request that cannot be renewed after refreshing drops the session
     // rather than leaving a half-signed-in UI behind.
     api.client.onSessionExpired = _handleSessionExpired;
   }
 
   final ApiService api;
+  final GoogleAuthService _googleAuth;
 
   AuthStatus _status = AuthStatus.unknown;
   UserProfile? _user;
@@ -93,9 +96,53 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  Future<bool> loginWithGoogle() async {
+    _busy = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final idToken = await _googleAuth.requestIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        // User dismissed the Google sheet; do not show an error banner.
+        return false;
+      }
+      await api.loginWithGoogle(idToken: idToken);
+      _user = await api.me();
+      _status = AuthStatus.signedIn;
+      return true;
+    } on ApiException catch (e) {
+      _error = e.message;
+      return false;
+    } catch (e) {
+      _error = 'Google sign-in failed. Check your Google client setup and try again.';
+      if (kDebugMode) debugPrint('google sign-in error: $e');
+      return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateCoach(String coachType) async {
+    try {
+      final saved = await api.updateCoach(coachType);
+      if (_user != null) {
+        _user = _user!.copyWith(coachType: saved);
+      }
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      _error = e.message;
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     _busy = true;
     notifyListeners();
+    await _googleAuth.signOut();
     await api.logout();
     await _reset();
     _busy = false;

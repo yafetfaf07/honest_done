@@ -25,7 +25,8 @@ func NewJWTService(secret string) *JWTService {
 	return &JWTService{
 		secretKey:       []byte(secret),
 		accessTokenTTL:  15 * time.Minute,
-		refreshTokenTTL: 7 * 24 * time.Hour,
+		// 90 days (~3 months) so mobile users stay signed in seamlessly.
+		refreshTokenTTL: 90 * 24 * time.Hour,
 	}
 }
 

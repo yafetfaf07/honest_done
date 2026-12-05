@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- Required on Android 13+ so task reminder notifications can be shown. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Lets the plugin reschedule pending reminders after a reboot, so an
          alarm set before a restart is not lost. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

@@ -26,8 +26,9 @@ func (u *UserService) GetMe(ctx context.Context, userId string) (*dtos.MeRespons
 	}
 
 	return &dtos.MeResponse{
-		ID:    user.ID,
-		Name:  user.Name,
-		Email: user.Email,
+		ID:        user.ID,
+		Name:      user.Name,
+		Email:     user.Email,
+		CoachType: user.CoachType,
 	}, nil
 }

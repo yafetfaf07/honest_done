@@ -6,6 +6,7 @@ import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/quiz_page.dart';
 import 'package:personal_prod/state/goals_provider.dart';
+import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
 /// Returns true when [task] is scheduled for a calendar day after today.
@@ -74,8 +75,11 @@ Future<void> toggleTask(BuildContext context, Task task, bool completed) async {
       ),
     ),
   );
-  if (completedByQuiz == true && context.mounted) {
-    await context.read<GoalsProvider>().refresh();
+  if (context.mounted) {
+    await context.read<InsightsProvider>().refresh();
+    if (completedByQuiz == true && context.mounted) {
+      await context.read<GoalsProvider>().refresh();
+    }
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/state_views.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
@@ -35,6 +36,13 @@ class GoalsPage extends StatelessWidget {
   Future<void> _openAdd(BuildContext context) async {
     final created = await AddGoalSheet.show(context);
     if (created == true && context.mounted) {
+      await context.read<GoalsProvider>().load(force: true);
+    }
+  }
+
+  Future<void> _openEdit(BuildContext context, Goal goal) async {
+    final updated = await AddGoalSheet.show(context, existingGoal: goal);
+    if (updated == true && context.mounted) {
       await context.read<GoalsProvider>().load(force: true);
     }
   }
@@ -95,12 +103,11 @@ class GoalsPage extends StatelessWidget {
           isEmpty: goals.isEmpty,
           error: goals.error,
           onRetry: () => goals.load(force: true),
-          emptyChild: EmptyState(
-            icon: Icons.track_changes,
+          emptyChild: _EmptyGoalsView(
             title: s.noGoalsTitle,
             message: s.noGoalsMessage,
             actionLabel: s.createAGoal,
-            onAction: () => _openAdd(context),
+            onCreate: () => _openAdd(context),
           ),
           child: RefreshIndicator(
             onRefresh: () => goals.load(force: true),
@@ -108,7 +115,7 @@ class GoalsPage extends StatelessWidget {
               key: const ValueKey('goals-page'),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                const _Header(),
+                _Header(onAddGoal: () => _openAdd(context)),
                 const SizedBox(height: 20),
                 Text(
                   name.isEmpty ? greeting : '$greeting, $name',
@@ -125,7 +132,8 @@ class GoalsPage extends StatelessWidget {
                     key: ValueKey(goals.goals[i].id),
                     goal: goals.goals[i],
                     index: i,
-                    onLongPress: () => _confirmDelete(context, goals.goals[i]),
+                    onEdit: () => _openEdit(context, goals.goals[i]),
+                    onDelete: () => _confirmDelete(context, goals.goals[i]),
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -163,12 +171,16 @@ class GoalsPage extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.onAddGoal});
+
+  final VoidCallback onAddGoal;
 
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
     final canPop = Navigator.of(context).canPop();
+    final coach = coachInfoFromId(context.watch<AuthProvider>().user?.coachType);
+
     return Row(
       children: [
         if (canPop)
@@ -180,7 +192,170 @@ class _Header extends StatelessWidget {
             ),
           ),
         const HonestDoneBrand(),
+        const Spacer(),
+        PressScale(
+          onTap: () => CoachPickerSheet.show(context),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CoachMascot(coachId: coach.id, size: 22),
+                const SizedBox(width: 6),
+                Text(
+                  coach.name,
+                  style: _t(12, FontWeight.w800, p.ink),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        PressScale(
+          onTap: onAddGoal,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: p.amber,
+              borderRadius: BorderRadius.circular(10),
+              border: p.isDark
+                  ? null
+                  : Border.all(color: HonestDonePalette.black, width: 1.2),
+            ),
+            child: const Icon(
+              Icons.add_rounded,
+              size: 20,
+              color: HonestDonePalette.black,
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// Honest Done styled empty state for the Goals page.
+class _EmptyGoalsView extends StatelessWidget {
+  const _EmptyGoalsView({
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onCreate,
+  });
+
+  final String title;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final coach = coachInfoFromId(context.watch<AuthProvider>().user?.coachType);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Header(onAddGoal: onCreate),
+          const SizedBox(height: 36),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: p.border),
+              boxShadow: p.isDark
+                  ? const []
+                  : const [
+                      BoxShadow(
+                        color: Color(0x12111111),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    color: p.amberSoft,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: p.amberBorder),
+                  ),
+                  child: Center(
+                    child: CoachMascot(coachId: coach.id, size: 64),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'READY WITH ${coach.name.toUpperCase()}',
+                  style: _t(10, FontWeight.w800, p.amberDeep, ls: 1.3),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: _t(24, FontWeight.w800, p.ink),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: _t(14, FontWeight.w400, p.muted, h: 1.45),
+                ),
+                const SizedBox(height: 22),
+                PressScale(
+                  onTap: onCreate,
+                  pressedScale: 0.97,
+                  child: Container(
+                    width: double.infinity,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: p.amber,
+                      borderRadius: BorderRadius.circular(10),
+                      border: p.isDark
+                          ? null
+                          : Border.all(
+                              color: HonestDonePalette.black,
+                              width: 1.4,
+                            ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          actionLabel,
+                          style: _t(
+                            15,
+                            FontWeight.w800,
+                            HonestDonePalette.black,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 19,
+                          color: HonestDonePalette.black,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -190,12 +365,14 @@ class _GoalCard extends StatelessWidget {
     super.key,
     required this.goal,
     required this.index,
-    required this.onLongPress,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   final Goal goal;
   final int index;
-  final VoidCallback onLongPress;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +384,7 @@ class _GoalCard extends StatelessWidget {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => GoalDetailPage(goal: goal)),
       ),
-      onLongPress: onLongPress,
+      onLongPress: onDelete,
       pressedScale: 0.98,
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -272,6 +449,63 @@ class _GoalCard extends StatelessWidget {
                       FontWeight.w800,
                       isComplete ? HonestDonePalette.black : p.amberDeep,
                     ),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  iconSize: 20,
+                  icon: Icon(Icons.more_vert_rounded, color: p.muted),
+                  onSelected: (choice) {
+                    if (choice == 'edit') onEdit();
+                    if (choice == 'delete') onDelete();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 18),
+                          SizedBox(width: 8),
+                          Text('Edit goal'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                          SizedBox(width: 8),
+                          Text('Delete', style: TextStyle(color: Colors.red)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                CoachBadge(coachId: goal.coachType),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: p.surfaceMuted,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.schedule_rounded, size: 12, color: p.muted),
+                      const SizedBox(width: 4),
+                      Text(
+                        goal.preferredTaskTime,
+                        style: _t(11, FontWeight.w700, p.muted),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -8,6 +8,8 @@ class Goal {
     required this.progress,
     required this.taskCount,
     required this.completedTaskCount,
+    this.coachType = 'spark',
+    this.preferredTaskTime = '18:00',
   });
 
   final String id;
@@ -19,6 +21,8 @@ class Goal {
   final int progress;
   final int taskCount;
   final int completedTaskCount;
+  final String coachType;
+  final String preferredTaskTime;
 
   factory Goal.fromJson(Map<String, dynamic> json) {
     return Goal(
@@ -29,6 +33,13 @@ class Goal {
       progress: _asInt(json['progress']),
       taskCount: _asInt(json['task_count']),
       completedTaskCount: _asInt(json['completed_task_count']),
+      coachType: (json['coach_type'] as String?)?.isNotEmpty == true
+          ? json['coach_type'] as String
+          : 'spark',
+      preferredTaskTime:
+          (json['preferred_task_time'] as String?)?.isNotEmpty == true
+              ? json['preferred_task_time'] as String
+              : '18:00',
     );
   }
 }
@@ -132,11 +143,20 @@ class UserProfile {
     required this.id,
     required this.name,
     required this.email,
+    this.coachType = 'spark',
   });
 
   final String id;
   final String name;
   final String email;
+  final String coachType;
+
+  UserProfile copyWith({String? coachType}) => UserProfile(
+        id: id,
+        name: name,
+        email: email,
+        coachType: coachType ?? this.coachType,
+      );
 
   /// Human-friendly display name. If [name] is empty or happens to hold an
   /// email address, derives a clean name from the local part before `@`.
@@ -159,8 +179,31 @@ class UserProfile {
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      coachType: (json['coach_type'] as String?)?.isNotEmpty == true
+          ? json['coach_type'] as String
+          : 'spark',
     );
   }
+}
+
+class QuizSubmitResult {
+  const QuizSubmitResult({
+    required this.saved,
+    required this.passed,
+    required this.needsMoreWork,
+    required this.scorePct,
+    required this.correctCount,
+    required this.totalCount,
+    this.errorMessage,
+  });
+
+  final bool saved;
+  final bool passed;
+  final bool needsMoreWork;
+  final int scorePct;
+  final int correctCount;
+  final int totalCount;
+  final String? errorMessage;
 }
 
 class FocusSession {
@@ -257,6 +300,10 @@ class WeeklyInsights {
     required this.idleTimePct,
     this.bestWindowStartHour,
     this.bestWindowEndHour,
+    this.quizAccuracyPct = 0,
+    this.quizAnsweredCount = 0,
+    this.needsReviewTasksCount = 0,
+    this.quizAdvice = '',
   });
 
   final DateTime weekStart;
@@ -275,6 +322,10 @@ class WeeklyInsights {
   final int deepWorkPct;
   final int taskSwitchingPct;
   final int idleTimePct;
+  final int quizAccuracyPct;
+  final int quizAnsweredCount;
+  final int needsReviewTasksCount;
+  final String quizAdvice;
 
   factory WeeklyInsights.fromJson(Map<String, dynamic> json) {
     final rawDaily = json['daily_focus'];
@@ -304,6 +355,10 @@ class WeeklyInsights {
       deepWorkPct: _asInt(json['deep_work_pct']),
       taskSwitchingPct: _asInt(json['task_switching_pct']),
       idleTimePct: _asInt(json['idle_time_pct']),
+      quizAccuracyPct: _asInt(json['quiz_accuracy_pct']),
+      quizAnsweredCount: _asInt(json['quiz_answered_count']),
+      needsReviewTasksCount: _asInt(json['needs_review_tasks_count']),
+      quizAdvice: json['quiz_advice'] as String? ?? '',
     );
   }
 }

@@ -45,10 +45,27 @@ class ApiService {
     return body;
   }
 
+  Future<Map<String, dynamic>> loginWithGoogle({required String idToken}) async {
+    final (body, headers) = await client.postWithHeaders(
+      '$_userBase/oauth/google',
+      body: {'id_token': idToken},
+    );
+    await _persistSession(body, headers);
+    return body;
+  }
+
   Future<UserProfile> me() async {
     final json = await client.getJson('$_userBase/me');
     await tokens.saveUser(json);
     return UserProfile.fromJson(json);
+  }
+
+  Future<String> updateCoach(String coachType) async {
+    final json = await client.patch(
+      '$_userBase/coach',
+      body: {'coach_type': coachType},
+    );
+    return json['coach_type'] as String? ?? coachType;
   }
 
   // ---- BYOK / OpenRouter -----------------------------------------------
@@ -149,6 +166,7 @@ class ApiService {
     required String name,
     required String description,
     required DateTime targetDate,
+    String preferredTaskTime = '18:00',
   }) async {
     final json = await client.post(
       '$_goalBase/create',
@@ -157,6 +175,26 @@ class ApiService {
         'description': description,
         // Sent as UTC ISO-8601; Go parses RFC3339.
         'target_date': targetDate.toUtc().toIso8601String(),
+        'preferred_task_time': preferredTaskTime,
+      },
+    );
+    return Goal.fromJson(json);
+  }
+
+  Future<Goal> updateGoal({
+    required String goalId,
+    required String name,
+    required String description,
+    required DateTime targetDate,
+    String preferredTaskTime = '18:00',
+  }) async {
+    final json = await client.patch(
+      '$_goalBase/$goalId',
+      body: {
+        'name': name,
+        'description': description,
+        'target_date': targetDate.toUtc().toIso8601String(),
+        'preferred_task_time': preferredTaskTime,
       },
     );
     return Goal.fromJson(json);
@@ -249,9 +287,9 @@ class ApiService {
         .toList(growable: false);
   }
 
-  /// Records a selected multiple-choice option and returns whether the backend
-  /// completed the task after this answer.
-  Future<bool> answerQuestion({
+  /// Records a selected multiple-choice option and returns full quiz scoring
+  /// details (whether the user passed >= 50% or needs more work).
+  Future<QuizSubmitResult> answerQuestion({
     required String taskId,
     required String questionId,
     required String optionId,
@@ -260,7 +298,17 @@ class ApiService {
       '$_questionBase/answer/$taskId/$questionId',
       body: {'option_id': optionId},
     );
-    return response['task_completed'] as bool? ?? false;
+    final taskCompleted = response['task_completed'] as bool? ?? false;
+    final passed = response['passed'] as bool? ?? taskCompleted;
+    final needsMore = response['needs_more_work'] as bool? ?? false;
+    return QuizSubmitResult(
+      saved: true,
+      passed: passed,
+      needsMoreWork: needsMore,
+      scorePct: (response['score_pct'] as num?)?.round() ?? (passed ? 100 : 0),
+      correctCount: (response['correct_count'] as num?)?.round() ?? 0,
+      totalCount: (response['total_count'] as num?)?.round() ?? 0,
+    );
   }
 
   // ---- focus sessions ---------------------------------------------------

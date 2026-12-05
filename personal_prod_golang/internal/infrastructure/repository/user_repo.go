@@ -21,9 +21,10 @@ func NewUserRepo(db *gorm.DB) *userRepository {
 
 func (u *userRepository) Create(ctx context.Context, user *entities.User) (*entities.User, error) {
 	user_db := dbmodels.UserDB{
-		Name:     user.Name,
-		Email:    user.Email,
-		Password: user.Password,
+		Name:      user.Name,
+		Email:     user.Email,
+		Password:  user.Password,
+		CoachType: entities.NormalizeCoach(user.CoachType),
 	}
 	user_db.ID = uuid.New()
 	err := u.db.WithContext(ctx).Create(&user_db).Error
@@ -32,10 +33,11 @@ func (u *userRepository) Create(ctx context.Context, user *entities.User) (*enti
 	}
 
 	user_entity := &entities.User{
-		ID:       user_db.ID.String(),
-		Name:     user_db.Name,
-		Email:    user_db.Email,
-		Password: user_db.Password,
+		ID:        user_db.ID.String(),
+		Name:      user_db.Name,
+		Email:     user_db.Email,
+		Password:  user_db.Password,
+		CoachType: entities.NormalizeCoach(user_db.CoachType),
 	}
 
 	return user_entity, nil
@@ -63,9 +65,10 @@ func (u *userRepository) FindById(ctx context.Context, id string) (*entities.Use
 		return nil, err
 	}
 	return &entities.User{
-		ID:    user.ID.String(),
-		Name:  user.Name,
-		Email: user.Email,
+		ID:        user.ID.String(),
+		Name:      user.Name,
+		Email:     user.Email,
+		CoachType: entities.NormalizeCoach(user.CoachType),
 	}, nil
 }
 
@@ -76,11 +79,30 @@ func (u *userRepository) FindByEmail(ctx context.Context, email string) (*entiti
 		return nil, err
 	}
 	return &entities.User{
-		ID:       user.ID.String(),
-		Name:     user.Name,
-		Email:    user.Email,
-		Password: user.Password,
+		ID:        user.ID.String(),
+		Name:      user.Name,
+		Email:     user.Email,
+		Password:  user.Password,
+		CoachType: entities.NormalizeCoach(user.CoachType),
 	}, nil
+}
+
+func (u *userRepository) UpdateCoachType(ctx context.Context, userID string, coachType string) error {
+	uuidUserID, err := uuid.Parse(userID)
+	if err != nil {
+		return err
+	}
+	result := u.db.WithContext(ctx).
+		Model(&dbmodels.UserDB{}).
+		Where("id = ?", uuidUserID).
+		Update("coach_type", entities.NormalizeCoach(coachType))
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 // SaveEncryptedOpenRouterKey persists only ciphertext. The plaintext key is

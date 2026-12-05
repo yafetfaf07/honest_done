@@ -25,17 +25,30 @@ func isValidEmail(email string) bool {
 
 // DI
 type UserService struct {
-	userRepo    interfaces.IUserRepo
-	hashService security.Bcrypt
-	jwtService  *security.JWTService
+	userRepo       interfaces.IUserRepo
+	coachRepo      interfaces.IUserCoachRepo
+	identityRepo   interfaces.IUserIdentityRepo
+	googleVerifier security.GoogleTokenVerifier
+	hashService    security.Bcrypt
+	jwtService     *security.JWTService
 }
 
 func NewUserService(repo interfaces.IUserRepo, hashService *security.Bcrypt, jwtService *security.JWTService) *UserService {
-	return &UserService{
+	svc := &UserService{
 		userRepo:    repo,
 		hashService: *hashService,
 		jwtService:  jwtService,
 	}
+	if cr, ok := repo.(interfaces.IUserCoachRepo); ok {
+		svc.coachRepo = cr
+	}
+	return svc
+}
+
+func (u *UserService) WithGoogleOAuth(identityRepo interfaces.IUserIdentityRepo, verifier security.GoogleTokenVerifier) *UserService {
+	u.identityRepo = identityRepo
+	u.googleVerifier = verifier
+	return u
 }
 
 func (u *UserService) Register(ctx context.Context, dto *dtos.CreateUser) (*dtos.CreateAndLoginResponse, error) {

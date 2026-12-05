@@ -168,6 +168,36 @@ func (u *Userhandler) Me() gin.HandlerFunc {
 	}
 }
 
+func (u *Userhandler) UpdateCoach() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		defer cancel()
+
+		userId := c.GetString("user_id")
+		if userId == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+			return
+		}
+
+		var req dtos.UpdateCoachRequest
+		if err := c.ShouldBindBodyWithJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "coach_type is required"})
+			return
+		}
+
+		coach, err := u.userService.UpdateCoach(ctx, userId, req.CoachType)
+		if err != nil {
+			if errors.Is(err, usecases.ErrInvalidCoachType) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"coach_type": coach})
+	}
+}
+
 func (u *Userhandler) Logout() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.SetCookie("refresh_token", "", -1, "/", "", false, true)
@@ -175,11 +205,45 @@ func (u *Userhandler) Logout() gin.HandlerFunc {
 	}
 }
 
+func (u *Userhandler) GoogleOAuth() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 8*time.Second)
+		defer cancel()
+
+		var request dtos.GoogleOAuthRequest
+		if err := c.ShouldBindBodyWithJSON(&request); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "id_token is required"})
+			return
+		}
+
+		res, err := u.userService.LoginWithGoogle(ctx, request.IDToken)
+		if err != nil {
+			switch {
+			case errors.Is(err, security.ErrGoogleNotConfigured):
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+			case errors.Is(err, security.ErrInvalidGoogleToken):
+				c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			default:
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			}
+			return
+		}
+
+		setRefreshTokenCookie(c, res.RefreshToken)
+		c.JSON(http.StatusOK, gin.H{
+			"id":           res.ID,
+			"name":         res.Name,
+			"email":        res.Email,
+			"access_token": res.AccessToken,
+		})
+	}
+}
+
 func setRefreshTokenCookie(c *gin.Context, refreshToken string) {
 	c.SetCookie(
 		"refresh_token",
 		refreshToken,
-		7*24*60*60,
+		90*24*60*60,
 		"/api/v1/user/refresh",
 		"",
 		false,
