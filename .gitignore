@@ -67,7 +67,8 @@ migrate_working_dir/
 /personal_prod_flutter/build
 # Symbolication related
 app.*.symbols
-
+brag-output
+.agents
 # Obfuscation related
 app.*.map.json
 # This is a test for k6
