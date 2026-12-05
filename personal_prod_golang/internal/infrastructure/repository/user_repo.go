@@ -25,6 +25,7 @@ func (u *userRepository) Create(ctx context.Context, user *entities.User) (*enti
 		Email:     user.Email,
 		Password:  user.Password,
 		CoachType: entities.NormalizeCoach(user.CoachType),
+		AvatarURL: user.AvatarURL,
 	}
 	user_db.ID = uuid.New()
 	err := u.db.WithContext(ctx).Create(&user_db).Error
@@ -38,6 +39,7 @@ func (u *userRepository) Create(ctx context.Context, user *entities.User) (*enti
 		Email:     user_db.Email,
 		Password:  user_db.Password,
 		CoachType: entities.NormalizeCoach(user_db.CoachType),
+		AvatarURL: user_db.AvatarURL,
 	}
 
 	return user_entity, nil
@@ -69,6 +71,7 @@ func (u *userRepository) FindById(ctx context.Context, id string) (*entities.Use
 		Name:      user.Name,
 		Email:     user.Email,
 		CoachType: entities.NormalizeCoach(user.CoachType),
+		AvatarURL: user.AvatarURL,
 	}, nil
 }
 
@@ -84,7 +87,19 @@ func (u *userRepository) FindByEmail(ctx context.Context, email string) (*entiti
 		Email:     user.Email,
 		Password:  user.Password,
 		CoachType: entities.NormalizeCoach(user.CoachType),
+		AvatarURL: user.AvatarURL,
 	}, nil
+}
+
+func (u *userRepository) UpdateAvatarURL(ctx context.Context, userID string, avatarURL string) error {
+	uuidUserID, err := uuid.Parse(userID)
+	if err != nil {
+		return err
+	}
+	return u.db.WithContext(ctx).
+		Model(&dbmodels.UserDB{}).
+		Where("id = ?", uuidUserID).
+		Update("avatar_url", avatarURL).Error
 }
 
 func (u *userRepository) UpdateCoachType(ctx context.Context, userID string, coachType string) error {

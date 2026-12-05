@@ -32,4 +32,8 @@ type GetTasks struct {
 	EndDate      *time.Time `json:"end_date"`
 	Status       string     `json:"status"`
 	GoalId       string     `json:"goal_id"`
+	QuizTotal    int        `json:"quiz_total"`
+	QuizAnswered int        `json:"quiz_answered"`
+	QuizCorrect  int        `json:"quiz_correct"`
+	QuizScorePct int        `json:"quiz_score_pct"`
 }

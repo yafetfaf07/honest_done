@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/confetti_overlay.dart';
+import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/state/goals_provider.dart';
+import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
 import 'package:personal_prod/theme/spacing.dart';
@@ -25,15 +28,18 @@ class _QuestionsPageState extends State<QuestionsPage> {
   bool _submitted = false;
   String? _error;
 
+  bool get _locked => !widget.task.isCompleted && isFutureTask(widget.task);
+
   @override
   void initState() {
     super.initState();
-    _questionsFuture = context.read<TasksProvider>().questionsFor(
-      widget.task.id,
-    );
+    _questionsFuture = _locked
+        ? Future.value(const <Question>[])
+        : context.read<TasksProvider>().questionsFor(widget.task.id);
   }
 
   Future<void> _submit(List<Question> questions) async {
+    if (_locked) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -45,19 +51,22 @@ class _QuestionsPageState extends State<QuestionsPage> {
       questions,
       Map<String, String>.unmodifiable(_answers),
     );
-    final success = tasks.error == null;
     if (!mounted) return;
 
     setState(() {
       _submitting = false;
-      _submitted = success;
-      if (!success) {
+      _submitted = result.passed;
+      if (!result.saved) {
+        _error = result.errorMessage ??
+            'Could not save your answers. Please try again.';
+      } else if (result.needsMoreWork) {
         _error =
-            tasks.error ?? 'Could not save your answers. Please try again.';
+            'Need to do more (${result.scorePct}% · ${result.correctCount}/${result.totalCount}). Score at least 50% to complete this task.';
       }
     });
 
-    if (success) {
+    await context.read<InsightsProvider>().refresh();
+    if (result.passed && mounted) {
       await context.read<GoalsProvider>().refresh();
     }
   }
@@ -66,10 +75,25 @@ class _QuestionsPageState extends State<QuestionsPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
 
+    if (_locked) {
+      return Scaffold(
+        backgroundColor: colors.bgPage,
+        appBar: AppBar(title: const Text('Questions')),
+        body: const _MessageState(
+          icon: Icons.lock_outline_rounded,
+          title: 'Task locked',
+          message:
+              'This task is scheduled for a future day and cannot be accessed yet.',
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: colors.bgPage,
       appBar: AppBar(title: const Text('Questions')),
-      body: FutureBuilder<List<Question>>(
+      body: Stack(
+        children: [
+          FutureBuilder<List<Question>>(
         future: _questionsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -162,6 +186,9 @@ class _QuestionsPageState extends State<QuestionsPage> {
             ],
           );
         },
+      ),
+      ConfettiOverlay(active: _submitted),
+        ],
       ),
     );
   }

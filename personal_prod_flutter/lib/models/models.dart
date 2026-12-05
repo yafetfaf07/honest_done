@@ -55,6 +55,10 @@ class Task {
     required this.goalId,
     this.description = '',
     this.endDate,
+    this.quizTotal = 0,
+    this.quizAnswered = 0,
+    this.quizCorrect = 0,
+    this.quizScorePct = 0,
   });
 
   static const String statusPending = 'pending';
@@ -71,8 +75,17 @@ class Task {
   final DateTime? completeTime;
   final String status;
   final String goalId;
+  final int quizTotal;
+  final int quizAnswered;
+  final int quizCorrect;
+  final int quizScorePct;
 
   bool get isCompleted => status == statusCompleted;
+  bool get hasQuizAttempt => quizTotal > 0 && quizAnswered > 0;
+  bool get quizPassed =>
+      hasQuizAttempt && quizAnswered >= quizTotal && quizCorrect * 2 >= quizTotal;
+  bool get quizNeedsMoreWork =>
+      hasQuizAttempt && quizAnswered >= quizTotal && !quizPassed;
 
   factory Task.fromJson(Map<String, dynamic> json) {
     final rawComplete = _parseDate(json['complete_time']);
@@ -85,6 +98,10 @@ class Task {
       status: json['status'] as String? ?? statusPending,
       goalId: json['goal_id'] as String? ?? '',
       endDate: json['end_date'] == null ? null : _parseDate(json['end_date']),
+      quizTotal: _asInt(json['quiz_total']),
+      quizAnswered: _asInt(json['quiz_answered']),
+      quizCorrect: _asInt(json['quiz_correct']),
+      quizScorePct: _asInt(json['quiz_score_pct']),
     );
   }
 }
@@ -144,18 +161,21 @@ class UserProfile {
     required this.name,
     required this.email,
     this.coachType = 'spark',
+    this.avatarUrl = '',
   });
 
   final String id;
   final String name;
   final String email;
   final String coachType;
+  final String avatarUrl;
 
-  UserProfile copyWith({String? coachType}) => UserProfile(
+  UserProfile copyWith({String? coachType, String? avatarUrl}) => UserProfile(
         id: id,
         name: name,
         email: email,
         coachType: coachType ?? this.coachType,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
       );
 
   /// Human-friendly display name. If [name] is empty or happens to hold an
@@ -182,6 +202,7 @@ class UserProfile {
       coachType: (json['coach_type'] as String?)?.isNotEmpty == true
           ? json['coach_type'] as String
           : 'spark',
+      avatarUrl: json['avatar_url'] as String? ?? '',
     );
   }
 }

@@ -46,9 +46,10 @@ func (u *UserService) LoginWithGoogle(ctx context.Context, idToken string) (*dto
 				name = strings.Split(claims.Email, "@")[0]
 			}
 			created, createErr := u.userRepo.Create(ctx, &entities.User{
-				Name:     name,
-				Email:    claims.Email,
-				Password: "",
+				Name:      name,
+				Email:     claims.Email,
+				Password:  "",
+				AvatarURL: claims.Picture,
 			})
 			if createErr != nil {
 				return nil, createErr
@@ -63,6 +64,16 @@ func (u *UserService) LoginWithGoogle(ctx context.Context, idToken string) (*dto
 			AvatarURL:      claims.Picture,
 		}); linkErr != nil {
 			return nil, linkErr
+		}
+	}
+
+	// Keep the user's profile avatar synced with their latest Google picture.
+	if claims.Picture != "" && user.AvatarURL != claims.Picture {
+		if updater, ok := u.userRepo.(interface {
+			UpdateAvatarURL(ctx context.Context, userID string, avatarURL string) error
+		}); ok {
+			_ = updater.UpdateAvatarURL(ctx, user.ID, claims.Picture)
+			user.AvatarURL = claims.Picture
 		}
 	}
 

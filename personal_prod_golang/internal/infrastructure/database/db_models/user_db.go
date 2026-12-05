@@ -10,6 +10,8 @@ type UserDB struct {
 	Password string `gorm:"default:''"`
 	// Global coach preference applied to newly created goals: sunny | spark | grind.
 	CoachType string `gorm:"not null;default:'spark'"`
+	// Profile photo URL synced from Google OAuth when available.
+	AvatarURL string `gorm:"default:''"`
 	// Stores only the versioned Base64 AES-GCM envelope, never a provider key.
 	OpenRouterAPIKeyEncrypted *string  `gorm:"column:openrouter_api_key_encrypted;type:text"`
 	Goals                     []GoalDB `gorm:"foreignKey:UserID"`

@@ -10,6 +10,9 @@ type Task struct {
 	// EndDate is the deadline for the task. For LLM-generated task batches it
 	// is auto-assigned and can never surpass the parent goal's target date.
 	EndDate time.Time
-	Status  string
-	GoalID  string
+	Status       string
+	GoalID       string
+	QuizTotal    int
+	QuizAnswered int
+	QuizCorrect  int
 }

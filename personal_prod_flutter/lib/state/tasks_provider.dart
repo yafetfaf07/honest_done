@@ -238,11 +238,24 @@ class TasksProvider extends ChangeNotifier {
       }
       final passed = correct * 2 >= questions.length;
       final scorePct = ((correct * 100) / questions.length).round();
+      final task = _mockTasks[taskId]!;
+      final updated = Task(
+        id: task.id,
+        title: task.title,
+        description: task.description,
+        scheduleTime: task.scheduleTime,
+        endDate: task.endDate,
+        completeTime: passed ? DateTime.now() : task.completeTime,
+        status: passed ? Task.statusCompleted : task.status,
+        goalId: task.goalId,
+        quizTotal: questions.length,
+        quizAnswered: questions.length,
+        quizCorrect: correct,
+        quizScorePct: scorePct,
+      );
+      _mockTasks[taskId] = updated;
+      _replace(updated);
       if (passed) {
-        final task = _mockTasks[taskId]!;
-        final completed = _withCompletion(task, true);
-        _mockTasks[taskId] = completed;
-        _replace(completed);
         unawaited(_notifications?.cancelFor(taskId) ?? Future<void>.value());
       }
       _error = null;
@@ -274,7 +287,7 @@ class TasksProvider extends ChangeNotifier {
         );
       }
 
-      if (last.passed) {
+      if (last.saved) {
         _tasks = <Task>[...await api.tasks(), ..._mockTasks.values];
         unawaited(_notifications?.syncAll(_tasks) ?? Future<void>.value());
       }
@@ -393,6 +406,10 @@ class TasksProvider extends ChangeNotifier {
     completeTime: completed ? DateTime.now() : null,
     status: completed ? Task.statusCompleted : Task.statusPending,
     goalId: task.goalId,
+    quizTotal: task.quizTotal,
+    quizAnswered: task.quizAnswered,
+    quizCorrect: task.quizCorrect,
+    quizScorePct: task.quizScorePct,
   );
 
   void _replace(Task updated) {

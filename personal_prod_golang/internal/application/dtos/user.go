@@ -33,6 +33,7 @@ type MeResponse struct {
 	Name      string `json:"name"`
 	Email     string `json:"email"`
 	CoachType string `json:"coach_type"`
+	AvatarURL string `json:"avatar_url"`
 }
 
 type UpdateCoachRequest struct {

@@ -30,5 +30,6 @@ func (u *UserService) GetMe(ctx context.Context, userId string) (*dtos.MeRespons
 		Name:      user.Name,
 		Email:     user.Email,
 		CoachType: user.CoachType,
+		AvatarURL: user.AvatarURL,
 	}, nil
 }

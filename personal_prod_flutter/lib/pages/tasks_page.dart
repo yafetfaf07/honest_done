@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'package:personal_prod/components/add_task_sheet.dart';
 import 'package:personal_prod/components/state_views.dart';
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/components/tasks_list.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/questions_page.dart';
-import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/load_state.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
@@ -18,17 +16,6 @@ import 'package:personal_prod/theme/spacing.dart';
 /// Reached from the dashboard's "View All", which used to be an inert button.
 class TasksPage extends StatelessWidget {
   const TasksPage({super.key});
-
-  Future<void> _openAdd(BuildContext context) async {
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const AddTaskSheet(),
-    );
-    if (created == true && context.mounted) {
-      await context.read<GoalsProvider>().refresh();
-    }
-  }
 
   Future<void> _delete(BuildContext context, Task task) =>
       deleteTask(context, task);
@@ -60,11 +47,6 @@ class TasksPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tasks')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openAdd(context),
-        icon: const Icon(Icons.add),
-        label: const Text('New task'),
-      ),
       body: AsyncViewBuilder(
         isLoading: provider.isInitialLoad,
         isEmpty:
@@ -73,13 +55,11 @@ class TasksPage extends StatelessWidget {
             completed.isEmpty,
         error: provider.error,
         onRetry: () => provider.load(force: true),
-        emptyChild: EmptyState(
+        emptyChild: const EmptyState(
           icon: Icons.task_alt,
           title: 'No tasks yet',
           message:
-              'Break one of your goals down into tasks you can actually do.',
-          actionLabel: 'Add a task',
-          onAction: () => _openAdd(context),
+              'Create a goal from the dashboard to generate your daily tasks.',
         ),
         child: RefreshIndicator(
           onRefresh: () => provider.load(force: true),
@@ -89,9 +69,7 @@ class TasksPage extends StatelessWidget {
               AppSpacing.layoutMargin,
               AppSpacing.spaceLg,
               AppSpacing.layoutMargin,
-              AppSpacing.fabHeight +
-                  AppSpacing.spaceXl +
-                  MediaQuery.paddingOf(context).bottom,
+              AppSpacing.spaceXl + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               if (upcoming.isNotEmpty) ...[

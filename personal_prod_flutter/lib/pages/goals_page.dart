@@ -29,9 +29,19 @@ const _months = [
 
 String _date(DateTime d) => '${_months[d.month - 1]} ${d.day}, ${d.year}';
 
-/// Goal list backed by `GET /api/v1/goal/getGoal`.
-class GoalsPage extends StatelessWidget {
+enum _GoalFilter { active, completed, missed }
+
+/// Goal list backed by `GET /api/v1/goal/getGoal` with Active / Completed /
+/// Missed filter badges.
+class GoalsPage extends StatefulWidget {
   const GoalsPage({super.key});
+
+  @override
+  State<GoalsPage> createState() => _GoalsPageState();
+}
+
+class _GoalsPageState extends State<GoalsPage> {
+  _GoalFilter _filter = _GoalFilter.active;
 
   Future<void> _openAdd(BuildContext context) async {
     final created = await AddGoalSheet.show(context);
@@ -94,6 +104,24 @@ class GoalsPage extends StatelessWidget {
     final week = _weekCounts(tasks);
     final weekTotal = week.fold<int>(0, (a, b) => a + b);
 
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    bool isCompleted(Goal g) => g.progress >= 100;
+    bool isMissed(Goal g) {
+      final d = g.targetDate.toLocal();
+      return !isCompleted(g) && DateTime(d.year, d.month, d.day).isBefore(today);
+    }
+    bool isActive(Goal g) => !isCompleted(g) && !isMissed(g);
+
+    final activeList = goals.goals.where(isActive).toList();
+    final completedList = goals.goals.where(isCompleted).toList();
+    final missedList = goals.goals.where(isMissed).toList();
+    final visible = switch (_filter) {
+      _GoalFilter.active => activeList,
+      _GoalFilter.completed => completedList,
+      _GoalFilter.missed => missedList,
+    };
+
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -113,9 +141,9 @@ class GoalsPage extends StatelessWidget {
             onRefresh: () => goals.load(force: true),
             child: ListView(
               key: const ValueKey('goals-page'),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               children: [
-                _Header(onAddGoal: () => _openAdd(context)),
+                const _Header(),
                 const SizedBox(height: 20),
                 Text(
                   name.isEmpty ? greeting : '$greeting, $name',
@@ -126,20 +154,85 @@ class GoalsPage extends StatelessWidget {
                   s.goalsSubtitle,
                   style: _t(14, FontWeight.w400, p.muted, h: 1.4),
                 ),
-                const SizedBox(height: 18),
-                for (var i = 0; i < goals.goals.length; i++) ...[
-                  _GoalCard(
-                    key: ValueKey(goals.goals[i].id),
-                    goal: goals.goals[i],
-                    index: i,
-                    onEdit: () => _openEdit(context, goals.goals[i]),
-                    onDelete: () => _confirmDelete(context, goals.goals[i]),
+                const SizedBox(height: 16),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _FilterBadge(
+                        label: 'Active',
+                        count: activeList.length,
+                        selected: _filter == _GoalFilter.active,
+                        onTap: () => setState(() => _filter = _GoalFilter.active),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterBadge(
+                        label: 'Completed',
+                        count: completedList.length,
+                        selected: _filter == _GoalFilter.completed,
+                        onTap: () =>
+                            setState(() => _filter = _GoalFilter.completed),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterBadge(
+                        label: 'Missed',
+                        count: missedList.length,
+                        selected: _filter == _GoalFilter.missed,
+                        danger: true,
+                        onTap: () => setState(() => _filter = _GoalFilter.missed),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                ],
-                const SizedBox(height: 4),
-                _MomentumCard(milestones: weekTotal, active: goals.goals.length),
-                const SizedBox(height: 80),
+                ),
+                const SizedBox(height: 16),
+                if (visible.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 28,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          switch (_filter) {
+                            _GoalFilter.active => Icons.flag_outlined,
+                            _GoalFilter.completed => Icons.emoji_events_outlined,
+                            _GoalFilter.missed => Icons.check_circle_outline,
+                          },
+                          size: 32,
+                          color: p.muted,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          switch (_filter) {
+                            _GoalFilter.active => 'No active goals right now',
+                            _GoalFilter.completed => 'No completed goals yet',
+                            _GoalFilter.missed => 'No missed goals — nice work!',
+                          },
+                          style: _t(15, FontWeight.w800, p.ink),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  for (var i = 0; i < visible.length; i++) ...[
+                    _GoalCard(
+                      key: ValueKey(visible[i].id),
+                      goal: visible[i],
+                      index: i,
+                      onEdit: () => _openEdit(context, visible[i]),
+                      onDelete: () => _confirmDelete(context, visible[i]),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                const SizedBox(height: 6),
+                _MomentumCard(milestones: weekTotal, active: activeList.length),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -171,9 +264,7 @@ class GoalsPage extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onAddGoal});
-
-  final VoidCallback onAddGoal;
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
@@ -215,26 +306,6 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        PressScale(
-          onTap: onAddGoal,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: p.amber,
-              borderRadius: BorderRadius.circular(10),
-              border: p.isDark
-                  ? null
-                  : Border.all(color: HonestDonePalette.black, width: 1.2),
-            ),
-            child: const Icon(
-              Icons.add_rounded,
-              size: 20,
-              color: HonestDonePalette.black,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -264,7 +335,7 @@ class _EmptyGoalsView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(onAddGoal: onCreate),
+          const _Header(),
           const SizedBox(height: 36),
           Container(
             padding: const EdgeInsets.all(24),
@@ -636,6 +707,77 @@ class _MomentumCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+class _FilterBadge extends StatelessWidget {
+  const _FilterBadge({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final bg = selected
+        ? (danger ? const Color(0xFFDC2626) : p.amber)
+        : p.card;
+    final fg = selected
+        ? (danger ? Colors.white : HonestDonePalette.black)
+        : p.ink;
+    final countBg = selected
+        ? (danger
+            ? Colors.white.withValues(alpha: 0.22)
+            : HonestDonePalette.black.withValues(alpha: 0.14))
+        : p.surfaceMuted;
+
+    return PressScale(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? (danger
+                    ? const Color(0xFFDC2626)
+                    : (p.isDark ? p.amber : HonestDonePalette.black))
+                : p.border,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: _t(13, FontWeight.w800, fg)),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: countBg,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '$count',
+                style: _t(11, FontWeight.w800, fg),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

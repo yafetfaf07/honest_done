@@ -9,7 +9,7 @@ import 'package:personal_prod/pages/add_goal_sheet.dart';
 import 'package:personal_prod/pages/dashboard_page.dart';
 import 'package:personal_prod/pages/goals_page.dart';
 import 'package:personal_prod/pages/profile_page.dart';
-import 'package:personal_prod/pages/stats_page.dart';
+import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/theme/colors.dart';
 
@@ -44,11 +44,6 @@ const _navItems = <_NavItem>[
     activeIcon: Icons.flag_rounded,
   ),
   _NavItem(
-    label: 'Insights',
-    icon: Icons.bar_chart_outlined,
-    activeIcon: Icons.bar_chart_rounded,
-  ),
-  _NavItem(
     label: 'Profile',
     icon: Icons.person_outline_rounded,
     activeIcon: Icons.person_rounded,
@@ -62,7 +57,6 @@ class _HomePageState extends State<HomePage> {
   late final List<Widget> _pages = [
     DashboardPage(onOpenGoals: () => _selectTab(1)),
     const GoalsPage(),
-    StatsPage(onOpenGoals: () => _selectTab(1)),
     const ProfilePage(),
   ];
 
@@ -84,55 +78,59 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final avatarUrl = context.watch<AuthProvider>().user?.avatarUrl ?? '';
 
     return Scaffold(
       backgroundColor: colors.bgPage,
-      floatingActionButton: PressScale(
-        onTap: _openCreateGoal,
-        pressedScale: 0.91,
-        child: Container(
-          height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            color: HonestDonePalette.amber,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: HonestDonePalette.black,
-              width: 1.5,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33111111),
-                blurRadius: 14,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.add_rounded,
-                color: HonestDonePalette.black,
-                size: 22,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                context.s.newGoal,
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: HonestDonePalette.black,
-                  letterSpacing: -0.2,
+      floatingActionButton: _selectedIndex <= 1
+          ? PressScale(
+              onTap: _openCreateGoal,
+              pressedScale: 0.91,
+              child: Container(
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  color: HonestDonePalette.amber,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: HonestDonePalette.black,
+                    width: 1.5,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x33111111),
+                      blurRadius: 14,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.add_rounded,
+                      color: HonestDonePalette.black,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      context.s.newGoal,
+                      style: GoogleFonts.outfit(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: HonestDonePalette.black,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: _HonestDoneNavBar(
         selectedIndex: _selectedIndex,
+        avatarUrl: avatarUrl,
         onSelect: _selectTab,
       ),
       body: Column(
@@ -174,10 +172,12 @@ class _HomePageState extends State<HomePage> {
 class _HonestDoneNavBar extends StatelessWidget {
   const _HonestDoneNavBar({
     required this.selectedIndex,
+    required this.avatarUrl,
     required this.onSelect,
   });
 
   final int selectedIndex;
+  final String avatarUrl;
   final ValueChanged<int> onSelect;
 
   @override
@@ -216,10 +216,10 @@ class _HonestDoneNavBar extends StatelessWidget {
                       label: switch (i) {
                         0 => context.s.navHome,
                         1 => context.s.navGoals,
-                        2 => context.s.navInsights,
                         _ => context.s.navProfile,
                       },
                       active: selectedIndex == i,
+                      avatarUrl: i == 2 ? avatarUrl : '',
                       onTap: () => onSelect(i),
                     ),
                   ),
@@ -238,12 +238,44 @@ class _NavTabButton extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    this.avatarUrl = '',
   });
 
   final _NavItem item;
   final String label;
   final bool active;
   final VoidCallback onTap;
+  final String avatarUrl;
+
+  Widget _buildIcon() {
+    final fallback = Icon(
+      active ? item.activeIcon : item.icon,
+      size: 21,
+      color: active ? HonestDonePalette.black : const Color(0xFF9C958B),
+    );
+    if (avatarUrl.trim().isEmpty) return fallback;
+
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: active ? HonestDonePalette.black : const Color(0xFF9C958B),
+          width: active ? 1.6 : 1.0,
+        ),
+      ),
+      child: ClipOval(
+        child: Image.network(
+          avatarUrl,
+          width: 22,
+          height: 22,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -265,13 +297,7 @@ class _NavTabButton extends StatelessWidget {
               scale: active ? 1.08 : 1.0,
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutBack,
-              child: Icon(
-                active ? item.activeIcon : item.icon,
-                size: 21,
-                color: active
-                    ? HonestDonePalette.black
-                    : const Color(0xFF9C958B),
-              ),
+              child: _buildIcon(),
             ),
             const SizedBox(height: 2),
             Text(

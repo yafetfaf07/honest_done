@@ -204,16 +204,53 @@ func (t *taskRepository) GetTaskByUserId(ctx context.Context, userId string) (*[
 		return nil, err
 	}
 
+	type taskQuizAgg struct {
+		TodoID   uuid.UUID
+		Total    int
+		Answered int
+		Correct  int
+	}
+	quizByTask := make(map[string]taskQuizAgg, len(tasks))
+	if len(tasks) > 0 {
+		taskIDs := make([]uuid.UUID, 0, len(tasks))
+		for _, task := range tasks {
+			taskIDs = append(taskIDs, task.ID)
+		}
+		var rows []taskQuizAgg
+		if qErr := t.db.WithContext(ctx).
+			Table("question_dbs").
+			Select(`
+				question_dbs.todo_id AS todo_id,
+				COUNT(DISTINCT question_dbs.id) AS total,
+				COUNT(DISTINCT selected_question_options.question_id) AS answered,
+				COUNT(DISTINCT CASE WHEN question_options.is_correct = true THEN selected_question_options.question_id END) AS correct
+			`).
+			Joins("LEFT JOIN selected_question_options ON selected_question_options.question_id = question_dbs.id AND selected_question_options.deleted_at IS NULL").
+			Joins("LEFT JOIN question_options ON question_options.id = selected_question_options.option_id AND question_options.deleted_at IS NULL").
+			Where("question_dbs.todo_id IN ? AND question_dbs.deleted_at IS NULL", taskIDs).
+			Group("question_dbs.todo_id").
+			Scan(&rows).Error; qErr == nil {
+			for _, r := range rows {
+				quizByTask[r.TodoID.String()] = r
+			}
+		}
+	}
+
 	tasksEntity := make([]entities.Task, 0, len(tasks))
 	for _, task := range tasks {
+		id := task.ID.String()
+		agg := quizByTask[id]
 		tasksEntity = append(tasksEntity, entities.Task{
-			ID:            task.ID.String(),
+			ID:            id,
 			Title:         task.Title,
 			ScheduleTime:  task.ScheduleTime.UTC(),
 			CompletedTime: task.CompletedTime.UTC(),
 			EndDate:       endDateValue(task.EndDate),
 			Status:        task.Status,
 			GoalID:        task.GoalID.String(),
+			QuizTotal:     agg.Total,
+			QuizAnswered:  agg.Answered,
+			QuizCorrect:   agg.Correct,
 		})
 	}
 	return &tasksEntity, nil

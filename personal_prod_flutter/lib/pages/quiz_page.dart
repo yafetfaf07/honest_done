@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:personal_prod/components/confetti_overlay.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
@@ -95,8 +96,10 @@ class _QuizPageState extends State<QuizPage> {
 
     return Scaffold(
       backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -312,6 +315,9 @@ class _QuizPageState extends State<QuizPage> {
             ),
           ],
         ),
+      ),
+      ConfettiOverlay(active: _submitted),
+        ],
       ),
     );
   }

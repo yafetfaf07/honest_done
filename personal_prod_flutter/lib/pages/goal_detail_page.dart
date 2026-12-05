@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/state/goals_provider.dart';
@@ -38,7 +40,8 @@ class GoalDetailPage extends StatelessWidget {
         .watch<TasksProvider>()
         .tasks
         .where((task) => task.goalId == live.id)
-        .toList();
+        .toList()
+      ..sort((a, b) => a.scheduleTime.compareTo(b.scheduleTime));
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -49,6 +52,32 @@ class GoalDetailPage extends StatelessWidget {
             const _Header(),
             const SizedBox(height: 22),
             Text(live.name, style: _t(26, FontWeight.w800, p.ink, h: 1.15)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                CoachBadge(coachId: live.coachType),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: p.surfaceMuted,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.schedule_rounded, size: 13, color: p.muted),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Daily · ${live.preferredTaskTime}',
+                        style: _t(11, FontWeight.w700, p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             if (live.description.isNotEmpty) ...[
               Container(
@@ -96,8 +125,301 @@ class GoalDetailPage extends StatelessWidget {
             ],
             _ProgressCard(goal: live, tasks: goalTasks),
             const SizedBox(height: 18),
+            _GoalTasksSection(tasks: goalTasks),
+            const SizedBox(height: 18),
             _AiPlanSection(goal: live),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Remembers the last PDF/DOCX file attached per goal during this session so
+/// reopening the goal detail page continues showing the study document.
+final Map<String, ({String name, int size})> _attachedMaterialByGoal = {};
+
+class _GoalTasksSection extends StatelessWidget {
+  const _GoalTasksSection({required this.tasks});
+  final List<Task> tasks;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final provider = context.watch<TasksProvider>();
+
+    final attempted = tasks.where((t) => t.hasQuizAttempt).toList();
+    final totalCorrect =
+        attempted.fold<int>(0, (sum, t) => sum + t.quizCorrect);
+    final totalQuestions =
+        attempted.fold<int>(0, (sum, t) => sum + t.quizTotal);
+    final avgPct = totalQuestions > 0
+        ? ((totalCorrect * 100) / totalQuestions).round()
+        : 0;
+    final needsReviewCount =
+        attempted.where((t) => t.quizNeedsMoreWork).length;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'TASKS & HONEST CHECKS',
+                style: _t(10, FontWeight.w800, p.amberDeep, ls: 1.1),
+              ),
+              const Spacer(),
+              Text(
+                '${tasks.length} ${context.s.tasksWord}',
+                style: _t(11, FontWeight.w700, p.muted),
+              ),
+            ],
+          ),
+          if (attempted.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: p.surfaceMuted,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.border),
+              ),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.verified_rounded,
+                        size: 15,
+                        color: avgPct >= 50
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFDC2626),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '$avgPct% accuracy',
+                        style: _t(12, FontWeight.w800, p.ink),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '$totalCorrect/$totalQuestions correct',
+                    style: _t(12, FontWeight.w600, p.muted),
+                  ),
+                  if (needsReviewCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '$needsReviewCount need review',
+                        style: _t(10, FontWeight.w800, const Color(0xFFDC2626)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (tasks.isEmpty)
+            Text(
+              'No tasks generated for this goal yet. Attach a PDF/DOCX below or generate your plan.',
+              style: _t(13, FontWeight.w400, p.muted, h: 1.4),
+            )
+          else
+            for (var i = 0; i < tasks.length; i++) ...[
+              _GoalTaskRow(
+                task: tasks[i],
+                pending: provider.isPending(tasks[i].id),
+              ),
+              if (i < tasks.length - 1) const SizedBox(height: 10),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalTaskRow extends StatelessWidget {
+  const _GoalTaskRow({required this.task, required this.pending});
+
+  final Task task;
+  final bool pending;
+
+  static String _shortDate(DateTime dt) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final local = dt.toLocal();
+    final now = DateTime.now();
+    if (local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day) {
+      return 'Today';
+    }
+    return '${months[local.month - 1]} ${local.day}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final done = task.isCompleted;
+    final locked = !done && isFutureTask(task);
+    final needsReview = !done && task.quizNeedsMoreWork;
+    const passColor = Color(0xFF16A34A);
+    const failColor = Color(0xFFDC2626);
+
+    return PressScale(
+      onTap: (pending || locked)
+          ? null
+          : () => toggleTask(context, task, !done),
+      pressedScale: 0.98,
+      child: Opacity(
+        opacity: locked ? 0.65 : 1.0,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: done ? p.surfaceMuted : p.bg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: needsReview
+                  ? failColor.withValues(alpha: 0.45)
+                  : done
+                      ? p.border
+                      : (locked ? p.border : p.amberBorder),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: done ? p.amber : Colors.transparent,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: done
+                        ? p.amber
+                        : needsReview
+                            ? failColor
+                            : (locked ? p.faint : p.ink),
+                    width: 1.6,
+                  ),
+                ),
+                child: done
+                    ? const Icon(Icons.check_rounded,
+                        size: 15, color: HonestDonePalette.black)
+                    : needsReview
+                        ? const Icon(Icons.priority_high_rounded,
+                            size: 15, color: failColor)
+                        : locked
+                            ? Icon(Icons.lock_outline_rounded,
+                                size: 14, color: p.faint)
+                            : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _t(
+                        14,
+                        FontWeight.w700,
+                        (done || locked) ? p.muted : p.ink,
+                      ).copyWith(
+                        decoration:
+                            done ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          _shortDate(task.scheduleTime),
+                          style: _t(11, FontWeight.w600, p.faint),
+                        ),
+                        if (task.hasQuizAttempt)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (needsReview ? failColor : passColor)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              needsReview
+                                  ? '${task.quizScorePct}% · ${task.quizCorrect}/${task.quizTotal} · Retry'
+                                  : '${task.quizScorePct}% · ${task.quizCorrect}/${task.quizTotal}',
+                              style: _t(
+                                10,
+                                FontWeight.w800,
+                                needsReview ? failColor : passColor,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: done
+                      ? p.amberSoft
+                      : needsReview
+                          ? failColor.withValues(alpha: 0.14)
+                          : (locked ? p.surfaceMuted : p.amber),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  done
+                      ? 'Done'
+                      : needsReview
+                          ? 'Retry'
+                          : (locked ? 'Locked' : 'Quiz'),
+                  style: _t(
+                    11,
+                    FontWeight.w800,
+                    done
+                        ? p.amberDeep
+                        : needsReview
+                            ? failColor
+                            : (locked ? p.muted : HonestDonePalette.black),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -135,6 +457,10 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
       return;
     }
     setState(() => _file = picked);
+    _attachedMaterialByGoal[widget.goal.id] = (
+      name: picked.name,
+      size: picked.size,
+    );
   }
 
   Future<void> _generate() async {
@@ -175,6 +501,9 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
   Widget build(BuildContext context) {
     final p = context.hd;
     final file = _file;
+    final remembered = _attachedMaterialByGoal[widget.goal.id];
+    final shownName = file?.name ?? remembered?.name;
+    final shownSize = file?.size ?? remembered?.size;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -195,7 +524,7 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
             style: _t(13, FontWeight.w400, p.muted, h: 1.45),
           ),
           const SizedBox(height: 14),
-          if (file == null)
+          if (shownName == null)
             PressScale(
               onTap: _isGenerating ? null : _pickMaterial,
               pressedScale: 0.98,
@@ -233,7 +562,7 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.description_outlined,
+                    Icons.picture_as_pdf_rounded,
                     size: 20,
                     color: p.amberDeep,
                   ),
@@ -243,22 +572,26 @@ class _AiPlanSectionState extends State<_AiPlanSection> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          file.name,
+                          shownName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: _t(13, FontWeight.w700, p.ink),
                         ),
-                        Text(
-                          _formatSize(file.size),
-                          style: _t(11, FontWeight.w600, p.muted),
-                        ),
+                        if (shownSize != null)
+                          Text(
+                            _formatSize(shownSize),
+                            style: _t(11, FontWeight.w600, p.muted),
+                          ),
                       ],
                     ),
                   ),
                   IconButton(
                     onPressed: _isGenerating
                         ? null
-                        : () => setState(() => _file = null),
+                        : () => setState(() {
+                              _file = null;
+                              _attachedMaterialByGoal.remove(widget.goal.id);
+                            }),
                     icon: Icon(Icons.close_rounded, size: 18, color: p.ink),
                     tooltip: 'Remove file',
                   ),

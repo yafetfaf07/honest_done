@@ -45,6 +45,12 @@ func (t *TaskService) GetTask(ctx context.Context, userId string) ([]dtos.GetTas
 		taskDto[i].ScheduleTime = task.ScheduleTime
 		taskDto[i].Status = task.Status
 		taskDto[i].GoalId = task.GoalID
+		taskDto[i].QuizTotal = task.QuizTotal
+		taskDto[i].QuizAnswered = task.QuizAnswered
+		taskDto[i].QuizCorrect = task.QuizCorrect
+		if task.QuizTotal > 0 && task.QuizAnswered > 0 {
+			taskDto[i].QuizScorePct = (task.QuizCorrect*100 + task.QuizTotal/2) / task.QuizTotal
+		}
 	}
 
 	return taskDto, nil

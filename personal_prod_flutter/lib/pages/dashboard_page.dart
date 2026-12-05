@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
 import 'package:personal_prod/components/task_actions.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
@@ -11,7 +12,6 @@ import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/pages/focus_page.dart';
 import 'package:personal_prod/pages/tasks_page.dart';
 import 'package:personal_prod/state/auth_provider.dart';
-import 'package:personal_prod/state/goals_provider.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
@@ -49,14 +49,14 @@ class DashboardPage extends StatelessWidget {
     final p = context.hd;
     final s = context.s;
     final tasks = context.watch<TasksProvider>();
-    final goals = context.watch<GoalsProvider>();
     final insights = context.watch<InsightsProvider>();
+    final weekly = insights.weekly;
     final name = _firstName(context.watch<AuthProvider>().user?.displayName);
 
     final score = _focusScore(tasks.tasks);
     final completedCount = tasks.tasks.where((t) => t.isCompleted).length;
     final totalCount = tasks.tasks.length;
-    final totalFocusSeconds = insights.weekly?.totalFocusSeconds ?? 0;
+    final totalFocusSeconds = weekly?.totalFocusSeconds ?? 0;
     final greeting = s.greetingForHour(DateTime.now().hour);
 
     return ColoredBox(
@@ -64,54 +64,53 @@ class DashboardPage extends StatelessWidget {
       color: p.bg,
       child: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _Header(),
-              const SizedBox(height: 18),
-              Text(
-                name.isEmpty ? greeting : '$greeting, $name',
-                style: _t(25, FontWeight.w800, p.ink, h: 1.15, ls: -0.4),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                s.dashboardSubtitle,
-                style: _t(13, FontWeight.w400, p.muted),
-              ),
-              const SizedBox(height: 18),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _TotalFocusTimeCard(
-                        totalSeconds: totalFocusSeconds,
-                        hasPreviousWeek:
-                            insights.weekly?.hasPreviousWeek ?? false,
-                        weekOverWeekPct: insights.weekly?.weekOverWeekPct ?? 0,
-                        loading: insights.isInitialLoad,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _FocusScoreCard(
-                        score: score,
-                        completed: completedCount,
-                        total: totalCount,
-                      ),
-                    ),
-                  ],
+        child: RefreshIndicator(
+          color: p.amber,
+          onRefresh: () async {
+            await Future.wait([
+              tasks.load(force: true),
+              insights.refresh(),
+            ]);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _Header(),
+                const SizedBox(height: 18),
+                Text(
+                  name.isEmpty ? greeting : '$greeting, $name',
+                  style: _t(25, FontWeight.w800, p.ink, h: 1.15, ls: -0.4),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _TodayTasksCard(tasks: tasks),
-              const SizedBox(height: 16),
-              _ActiveGoalsCard(goals: goals, onOpenGoals: onOpenGoals),
-              const SizedBox(height: 16),
-              _WeeklyChartCard(tasks: tasks.tasks),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  s.dashboardSubtitle,
+                  style: _t(13, FontWeight.w400, p.muted),
+                ),
+                const SizedBox(height: 18),
+                _FocusAndScoreHeroCard(
+                  totalSeconds: totalFocusSeconds,
+                  hasPreviousWeek: weekly?.hasPreviousWeek ?? false,
+                  weekOverWeekPct: weekly?.weekOverWeekPct ?? 0,
+                  dailyFocus: weekly?.dailyFocus ?? const <DailyFocusPoint>[],
+                  loading: insights.isInitialLoad,
+                  score: score,
+                  completed: completedCount,
+                  total: totalCount,
+                ),
+                const SizedBox(height: 16),
+                _HonestCheckAccuracyCard(
+                  accuracyPct: weekly?.quizAccuracyPct ?? 0,
+                  answeredCount: weekly?.quizAnsweredCount ?? 0,
+                  needsReviewCount: weekly?.needsReviewTasksCount ?? 0,
+                  advice: weekly?.quizAdvice ?? '',
+                ),
+                const SizedBox(height: 16),
+                _TodayTasksCard(tasks: tasks),
+              ],
+            ),
           ),
         ),
       ),
@@ -193,18 +192,27 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _TotalFocusTimeCard extends StatelessWidget {
-  const _TotalFocusTimeCard({
+/// Unified Total Focus Time + Honest Score hero card with weekly M–S bars.
+class _FocusAndScoreHeroCard extends StatelessWidget {
+  const _FocusAndScoreHeroCard({
     required this.totalSeconds,
     required this.hasPreviousWeek,
     required this.weekOverWeekPct,
+    required this.dailyFocus,
     required this.loading,
+    required this.score,
+    required this.completed,
+    required this.total,
   });
 
   final int totalSeconds;
   final bool hasPreviousWeek;
   final int weekOverWeekPct;
+  final List<DailyFocusPoint> dailyFocus;
   final bool loading;
+  final int score;
+  final int completed;
+  final int total;
 
   @override
   Widget build(BuildContext context) {
@@ -212,99 +220,202 @@ class _TotalFocusTimeCard extends StatelessWidget {
     final formatted = _formatFocusDuration(totalSeconds);
     final isUp = weekOverWeekPct >= 0;
 
+    const fallbackLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final values = List<int>.generate(
+      7,
+      (i) => i < dailyFocus.length ? dailyFocus[i].focusedSeconds : 0,
+    );
+    final labels = List<String>.generate(
+      7,
+      (i) => i < dailyFocus.length && dailyFocus[i].dayLabel.isNotEmpty
+          ? dailyFocus[i].dayLabel
+          : fallbackLabels[i],
+    );
+    final peak = math.max(1, values.reduce(math.max));
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: p.heroCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: p.isDark ? Border.all(color: p.heroBorder) : null,
         boxShadow: p.isDark
             ? const []
             : const [
                 BoxShadow(
                   color: Color(0x26111111),
-                  blurRadius: 14,
+                  blurRadius: 16,
                   offset: Offset(0, 6),
                 ),
               ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: p.amber,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.schedule_rounded,
-                  size: 16,
-                  color: HonestDonePalette.black,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: p.amber,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: const Icon(
+                            Icons.schedule_rounded,
+                            size: 14,
+                            color: HonestDonePalette.black,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          context.s.focusTimeLabel,
+                          style: _t(10, FontWeight.w700,
+                              HonestDonePalette.faint,
+                              ls: 1.0),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (loading)
+                      SizedBox(
+                        height: 26,
+                        width: 26,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.amber,
+                        ),
+                      )
+                    else
+                      Text(
+                        formatted,
+                        style: _t(30, FontWeight.w800, Colors.white,
+                            h: 1.05, ls: -0.6),
+                      ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Text(
+                          context.s.thisWeek,
+                          style:
+                              _t(11, FontWeight.w500, HonestDonePalette.faint),
+                        ),
+                        if (hasPreviousWeek) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isUp
+                                  ? p.amber.withValues(alpha: 0.2)
+                                  : Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${isUp ? '+' : ''}$weekOverWeekPct% vs last wk',
+                              style: _t(
+                                10,
+                                FontWeight.w700,
+                                isUp ? p.amber : HonestDonePalette.faint,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  context.s.focusTimeLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _t(10, FontWeight.w700, HonestDonePalette.faint,
-                      ls: 0.9),
-                ),
+              const SizedBox(width: 12),
+              Column(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: CustomPaint(
+                      painter: _RingPainter(
+                        score / 100,
+                        Colors.white.withValues(alpha: 0.14),
+                        p.amber,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$score%',
+                          style: _t(15, FontWeight.w800, Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.s.honestScoreLabel,
+                    style: _t(9, FontWeight.w700, p.amber, ls: 0.8),
+                  ),
+                  Text(
+                    '$completed/$total ${context.s.tasksWord}',
+                    style: _t(10, FontWeight.w500, HonestDonePalette.faint),
+                  ),
+                ],
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          Divider(color: Colors.white.withValues(alpha: 0.1), height: 1),
           const SizedBox(height: 14),
-          if (loading)
-            SizedBox(
-              height: 26,
-              width: 26,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: p.amber,
-              ),
-            )
-          else
-            Text(
-              formatted,
-              style: _t(26, FontWeight.w800, Colors.white, h: 1.05, ls: -0.5),
-            ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(
-                context.s.thisWeek,
-                style: _t(11, FontWeight.w500, HonestDonePalette.faint),
-              ),
-              if (hasPreviousWeek) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isUp
-                        ? p.amber.withValues(alpha: 0.2)
-                        : Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${isUp ? '+' : ''}$weekOverWeekPct%',
-                    style: _t(
-                      10,
-                      FontWeight.w700,
-                      isUp ? p.amber : HonestDonePalette.faint,
+          SizedBox(
+            height: 82,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            width: 22,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: values[i] == 0
+                                    ? 0.12
+                                    : (values[i] / peak).clamp(0.18, 1.0),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: values[i] == 0
+                                        ? Colors.white.withValues(alpha: 0.18)
+                                        : p.amber,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          labels[i],
+                          style: _t(10, FontWeight.w700,
+                              HonestDonePalette.faint),
+                        ),
+                      ],
                     ),
                   ),
-                ),
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -323,65 +434,124 @@ class _TotalFocusTimeCard extends StatelessWidget {
   }
 }
 
-class _FocusScoreCard extends StatelessWidget {
-  const _FocusScoreCard({
-    required this.score,
-    required this.completed,
-    required this.total,
+/// Clean Honest Check Accuracy card moved from the retired Insights page.
+class _HonestCheckAccuracyCard extends StatelessWidget {
+  const _HonestCheckAccuracyCard({
+    required this.accuracyPct,
+    required this.answeredCount,
+    required this.needsReviewCount,
+    required this.advice,
   });
 
-  final int score;
-  final int completed;
-  final int total;
+  final int accuracyPct;
+  final int answeredCount;
+  final int needsReviewCount;
+  final String advice;
 
   @override
   Widget build(BuildContext context) {
     final p = context.hd;
+    final coach = coachInfoFromId(context.watch<AuthProvider>().user?.coachType);
+    final needsMore =
+        needsReviewCount > 0 || (answeredCount > 0 && accuracyPct < 50);
+
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _card(p),
+      decoration: _card(p).copyWith(
+        border: Border.all(
+          color: needsMore
+              ? const Color(0xFFEF4444).withValues(alpha: 0.5)
+              : p.border,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            context.s.honestScoreLabel,
-            style: _t(10, FontWeight.w700, p.muted, ls: 0.9),
-          ),
-          const SizedBox(height: 10),
           Row(
             children: [
-              SizedBox(
-                width: 54,
-                height: 54,
-                child: CustomPaint(
-                  painter: _RingPainter(score / 100, p.track, p.amber),
-                  child: Center(
-                    child: Text(
-                      '$score%',
-                      style: _t(13, FontWeight.w800, p.ink),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
+              CoachMascot(coachId: coach.id, size: 36),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$completed/$total',
-                      style: _t(17, FontWeight.w800, p.ink),
+                      'HONEST CHECK ACCURACY',
+                      style: _t(10, FontWeight.w700, p.muted, ls: 0.9),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      context.s.tasksDone,
-                      style: _t(11, FontWeight.w500, p.muted),
+                      answeredCount == 0
+                          ? 'Answer task quizzes to track mastery'
+                          : '$answeredCount questions answered · Coach ${coach.name}',
+                      style: _t(12, FontWeight.w500, p.muted),
                     ),
                   ],
                 ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: needsMore
+                      ? const Color(0xFFEF4444).withValues(alpha: 0.12)
+                      : p.amberSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  answeredCount == 0 ? '—' : '$accuracyPct%',
+                  style: _t(
+                    15,
+                    FontWeight.w800,
+                    needsMore ? const Color(0xFFDC2626) : p.amberDeep,
+                  ),
+                ),
+              ),
             ],
           ),
+          if (answeredCount > 0) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (accuracyPct / 100).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: p.track,
+                valueColor: AlwaysStoppedAnimation(
+                  needsMore ? const Color(0xFFDC2626) : p.amber,
+                ),
+              ),
+            ),
+          ],
+          if (needsMore) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: p.isDark
+                    ? const Color(0xFF2B1416)
+                    : const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: Color(0xFFDC2626),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      advice.isNotEmpty
+                          ? advice
+                          : 'Need to do more — review tasks under 50% and retake the quiz.',
+                      style: _t(12, FontWeight.w600, p.inkSoft, h: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -551,11 +721,38 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            _selectedDateLabel(_selectedDate),
-            style: _t(13, FontWeight.w700, p.ink),
+          Divider(color: p.border, height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.checklist_rounded, size: 16, color: p.amberDeep),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Tasks for ${_selectedDateLabel(_selectedDate)}',
+                  style: _t(13, FontWeight.w800, p.ink),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: list.isEmpty ? p.surfaceMuted : p.amberSoft,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  list.isEmpty
+                      ? '0 tasks'
+                      : '${list.length} ${list.length == 1 ? 'task' : 'tasks'}',
+                  style: _t(
+                    11,
+                    FontWeight.w800,
+                    list.isEmpty ? p.muted : p.amberDeep,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (widget.tasks.isInitialLoad)
             Center(
               child: Padding(
@@ -571,11 +768,23 @@ class _TodayTasksCardState extends State<_TodayTasksCard> {
               ),
             )
           else if (list.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                context.s.noTasksForDay,
-                style: _t(13, FontWeight.w400, p.muted),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              decoration: BoxDecoration(
+                color: p.surfaceMuted,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.event_available_rounded, size: 18, color: p.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${context.s.noTasksForDay} Tap a highlighted day above to see its tasks.',
+                      style: _t(12, FontWeight.w500, p.muted, h: 1.35),
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -846,183 +1055,4 @@ String _selectedDateLabel(DateTime date) {
       ? 'Tomorrow'
       : _weekdayShort(date.weekday);
   return '$prefix · ${_weekdayShort(date.weekday)}, ${date.month}/${date.day}';
-}
-
-class _ActiveGoalsCard extends StatelessWidget {
-  const _ActiveGoalsCard({required this.goals, this.onOpenGoals});
-  final GoalsProvider goals;
-  final VoidCallback? onOpenGoals;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.hd;
-    final today = _day(DateTime.now());
-    final list = goals.goals
-        .where((g) => !_day(g.targetDate.toLocal()).isBefore(today))
-        .take(3)
-        .toList();
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _card(p),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _SectionLabel(context.s.activeGoalsLabel),
-              if (onOpenGoals != null)
-                PressScale(
-                  onTap: onOpenGoals,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.surfaceMuted,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      context.s.seeAll,
-                      style: _t(12, FontWeight.w700, p.ink),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (list.isEmpty)
-            Text(
-              context.s.noActiveGoals,
-              style: _t(13, FontWeight.w400, p.muted),
-            )
-          else
-            for (var i = 0; i < list.length; i++) ...[
-              if (i > 0) const SizedBox(height: 14),
-              _GoalRow(goal: list[i]),
-            ],
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalRow extends StatelessWidget {
-  const _GoalRow({required this.goal});
-  final Goal goal;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.hd;
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                goal.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _t(13, FontWeight.w700, p.ink),
-              ),
-            ),
-            Text(
-              '${goal.completedTaskCount}/${goal.taskCount} ${context.s.tasksWord}',
-              style: _t(11, FontWeight.w700, p.amberDeep),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: (goal.progress / 100).clamp(0.0, 1.0),
-            minHeight: 6,
-            backgroundColor: p.track,
-            valueColor: AlwaysStoppedAnimation(p.isDark ? p.amber : p.ink),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WeeklyChartCard extends StatelessWidget {
-  const _WeeklyChartCard({required this.tasks});
-  final List<Task> tasks;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.hd;
-    final now = DateTime.now();
-    final monday = _day(now).subtract(Duration(days: now.weekday - 1));
-    const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-    final counts = List<int>.filled(7, 0);
-    for (final t in tasks) {
-      final c = t.completeTime;
-      if (!t.isCompleted || c == null) continue;
-      final idx = _day(c.toLocal()).difference(monday).inDays;
-      if (idx >= 0 && idx < 7) counts[idx]++;
-    }
-    final peak = math.max(1, counts.reduce(math.max));
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _card(p),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionLabel(context.s.weeklyProgressLabel),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 140,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: FractionallySizedBox(
-                              heightFactor:
-                                  counts[i] == 0 ? 0.07 : counts[i] / peak,
-                              child: Container(
-                                width: 16,
-                                decoration: BoxDecoration(
-                                  color: i == now.weekday - 1
-                                      ? p.amber
-                                      : (counts[i] == 0
-                                          ? p.track
-                                          : p.inkSoft),
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          labels[i],
-                          style: _t(
-                            11,
-                            FontWeight.w700,
-                            i == now.weekday - 1 ? p.ink : p.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
