@@ -184,25 +184,48 @@ class AppStrings {
       _pick('Already have an account? ', 'መለያ አለዎት? ');
   String get logIn => _pick('Log in', 'ግባ');
   String get onboardStep1Eyebrow => _pick('STEP 1 · PLAN', 'ደረጃ 1 · እቅድ');
-  String get onboardStep1Title =>
-      _pick('Turn goals into a\nmoving daily plan', 'ግቦችን ወደ ዕለታዊ\nእቅድ ይቀይሩ');
+  String get onboardStep1Title => _pick(
+    'Turn goals & PDFs into\na daily plan',
+    'ግቦችን እና PDFን ወደ\nዕለታዊ እቅድ ይቀይሩ',
+  );
   String get onboardStep1Body => _pick(
-    'Create a goal, attach your PDF or DOCX study material, and let Honest Done map out your daily milestones.',
-    'ግብ ይፍጠሩ፣ PDF ወይም DOCX ቁሳቁስ ያያይዙ፣ እና Honest Done የዕለት ተዕለት እቅድዎን እንዲያዘጋጅ ያድርጉ።',
+    'Attach a PDF or DOCX, pick your preferred daily time, and let Honest Done map your tasks with timely reminders.',
+    'PDF ወይም DOCX ያያይዙ፣ የሚመችዎትን ዕለታዊ ሰዓት ይምረጡ፣ እና Honest Done ተግባራትዎን ከማስታወሻ ጋር እንዲያዘጋጅ ያድርጉ።',
   );
-  String get onboardStep2Eyebrow => _pick('STEP 2 · VERIFY', 'ደረጃ 2 · ማረጋገጫ');
-  String get onboardStep2Title =>
-      _pick('Prove it before you\nmark it done', 'ከማጠናቀቅዎ በፊት\nያረጋግጡ');
+  String get onboardStep2Eyebrow => _pick('STEP 2 · COACHES', 'ደረጃ 2 · አሰልጣኞች');
+  String get onboardStep2Title => _pick(
+    'Pick the coach that\nholds you honest',
+    'በትክክል የሚያበረታዎትን\nአሰልጣኝ ይምረጡ',
+  );
   String get onboardStep2Body => _pick(
-    'Future tasks stay locked until their day. Pass a quick Honest Check quiz to verify you actually finished the work.',
-    'የወደፊት ተግባራት ቀናቸው እስኪደርስ ተቆልፈው ይቆያሉ። ስራውን በትክክል መጨረስዎን በአጭር ፈተና ያረጋግጡ።',
+    'Choose Sunny (friendly), Spark (steady push), or Grind (strict lock). Your coach sets quiz difficulty and focus timer rules.',
+    'Sunny (ወዳጃዊ)፣ Spark (ሚዛናዊ) ወይም Grind (ጥብቅ) ይምረጡ። አሰልጣኝዎ የፈተና ደረጃን እና የትኩረት ህጎችን ይወስናል።',
   );
-  String get onboardStep3Eyebrow => _pick('STEP 3 · TRACK', 'ደረጃ 3 · ክትትል');
+  String get onboardStep3Eyebrow => _pick('STEP 3 · VERIFY', 'ደረጃ 3 · ማረጋገጫ');
   String get onboardStep3Title =>
-      _pick('Focus deeply & watch\nyour hours grow', 'በጥልቀት ይስሩ እና\nሰዓትዎን ይከታተሉ');
+      _pick('Prove it before you\nmark it done', 'ከማጠናቀቅዎ በፊት\nያረጋግጡ');
   String get onboardStep3Body => _pick(
-    'Start a focus session in one tap from the dashboard and track your real focus time and weekly progress.',
-    'ከመነሻ ገጹ በአንድ ንክኪ የትኩረት ክፍለ ጊዜ ይጀምሩ እና ሳምንታዊ እድገትዎን ይከታተሉ።',
+    'Future tasks stay locked until their day. Score 50% or higher on your Honest Check quiz to complete tasks and track results.',
+    'የወደፊት ተግባራት ቀናቸው እስኪደርስ ተቆልፈው ይቆያሉ። ተግባሩን ለማጠናቀቅ በHonest Check ፈተና 50% እና ከዚያ በላይ ያግኙ።',
+  );
+  String get onboardStep4Eyebrow =>
+      _pick('STEP 4 · FOCUS SHIELD', 'ደረጃ 4 · የትኩረት ጋሻ');
+  String get onboardStep4Title => _pick(
+    'Block distractions &\nlock in your focus',
+    'አዘናጊዎችን ያግዱ እና\nትኩረትዎን ይጠብቁ',
+  );
+  String get onboardStep4Body => _pick(
+    'Run custom focus timers with on-device blocking for TikTok, Instagram, and YouTube—plus coach-enforced finish rules.',
+    'TikTok፣ Instagram እና YouTubeን በመሳሪያዎ ላይ የሚያግድ የትኩረት ሰዓት ቆጣሪ ከአሰልጣኝ ህጎች ጋር ይጠቀሙ።',
+  );
+  String get onboardStep5Eyebrow => _pick('STEP 5 · TRACK', 'ደረጃ 5 · ክትትል');
+  String get onboardStep5Title => _pick(
+    'Watch your Honest Score\n& accuracy grow',
+    'የHonest Score እና\nትክክለኛነትዎን ይከታተሉ',
+  );
+  String get onboardStep5Body => _pick(
+    'Track total focus time, Honest Score, quiz accuracy, and filter goals by Active, Completed, or Missed—all on one clean dashboard.',
+    'ጠቅላላ የትኩረት ጊዜን፣ Honest Scoreን፣ የፈተና ትክክለኛነትን እና ግቦችዎን በአንድ ንጹህ ገጽ ላይ ይከታተሉ።',
   );
 
   // ---- Quiz Page ----
