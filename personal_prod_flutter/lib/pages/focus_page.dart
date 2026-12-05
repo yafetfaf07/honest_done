@@ -7,10 +7,13 @@ import 'package:provider/provider.dart';
 
 import 'package:personal_prod/api/api_exception.dart';
 import 'package:personal_prod/api/api_service.dart';
+import 'package:personal_prod/components/coach_mascot.dart';
 import 'package:personal_prod/components/honest_done_logo.dart';
+import 'package:personal_prod/components/spark_exit_check_sheet.dart';
 import 'package:personal_prod/l10n/app_strings.dart';
 import 'package:personal_prod/models/models.dart';
 import 'package:personal_prod/services/focus_blocker_service.dart';
+import 'package:personal_prod/state/auth_provider.dart';
 import 'package:personal_prod/state/insights_provider.dart';
 import 'package:personal_prod/state/tasks_provider.dart';
 
@@ -421,11 +424,62 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
       if (_remaining <= 1) {
         _timer?.cancel();
         setState(() => _remaining = 0);
-        unawaited(_finish());
+        unawaited(_finish(bypassCoachGate: true));
         return;
       }
       setState(() => _remaining--);
     });
+  }
+
+  CoachInfo _currentCoach({required bool listen}) {
+    final auth = listen
+        ? context.watch<AuthProvider>()
+        : context.read<AuthProvider>();
+    return coachInfoFromId(auth.user?.coachType);
+  }
+
+  bool _isGrindLocked(CoachInfo coach) =>
+      coach.type == CoachType.grind &&
+      _state != FocusState.idle &&
+      _remaining > 0;
+
+  void _showGrindLockedNotice() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Grind won\'t let you slip — complete the timer to unlock.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _requestFinish(String resolvedTitle) async {
+    if (_busy || _state == FocusState.idle) return;
+    final coach = _currentCoach(listen: false);
+
+    // Timer already completed naturally: finish immediately for all coaches.
+    if (_remaining <= 0) {
+      await _finish(bypassCoachGate: true);
+      return;
+    }
+
+    switch (coach.type) {
+      case CoachType.sunny:
+        await _finish(bypassCoachGate: true);
+      case CoachType.spark:
+        final approved = await SparkExitCheckSheet.show(
+          context,
+          sessionTitle: resolvedTitle,
+          remainingLabel: _fmt(_remaining),
+        );
+        if (approved && mounted) {
+          await _finish(bypassCoachGate: true);
+        }
+      case CoachType.grind:
+        _showGrindLockedNotice();
+    }
   }
 
   Future<void> _startOrResume(String resolvedTitle) async {
@@ -469,6 +523,11 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
 
   Future<void> _pause() async {
     if (_busy || _sessionId == null) return;
+    final coach = _currentCoach(listen: false);
+    if (_isGrindLocked(coach)) {
+      _showGrindLockedNotice();
+      return;
+    }
     final api = context.read<ApiService>();
     _timer?.cancel();
     setState(() => _busy = true);
@@ -489,8 +548,12 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({bool bypassCoachGate = false}) async {
     if (_busy) return;
+    if (!bypassCoachGate && _isGrindLocked(_currentCoach(listen: false))) {
+      _showGrindLockedNotice();
+      return;
+    }
     _timer?.cancel();
     await FocusBlockerService.stopBlocking();
 
@@ -569,8 +632,17 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     final p = context.hd;
     final isIdle = _state == FocusState.idle;
     final isCustom = !_presetMinutes.contains(_selectedMinutes);
+    final coach = _currentCoach(listen: true);
+    final grindLocked = _isGrindLocked(coach);
 
-    return Scaffold(
+    return PopScope(
+      canPop: !grindLocked,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && grindLocked) {
+          _showGrindLockedNotice();
+        }
+      },
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: SingleChildScrollView(
@@ -578,8 +650,14 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Header(streak: insights?.streakDays ?? 0),
-              const SizedBox(height: 20),
+              _Header(
+                streak: insights?.streakDays ?? 0,
+                locked: grindLocked,
+                onLockedBackTap: _showGrindLockedNotice,
+              ),
+              const SizedBox(height: 14),
+              _CoachFocusRuleBanner(coach: coach),
+              const SizedBox(height: 16),
               Center(child: _StateChip(state: _state)),
               const SizedBox(height: 14),
               Text(title,
@@ -678,6 +756,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
               _PrimaryAction(
                 state: _state,
                 busy: _busy,
+                pauseLocked: grindLocked,
                 onStart: () => _startOrResume(title),
                 onPause: _pause,
               ),
@@ -694,12 +773,18 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed:
-                      _busy || _state == FocusState.idle ? null : _finish,
-                  icon: const Icon(Icons.check_circle, size: 18),
-                  label: Text('FINISH',
-                      style: _t(13, FontWeight.w800, HonestDonePalette.black,
-                          ls: 1)),
+                  onPressed: _busy || _state == FocusState.idle || grindLocked
+                      ? null
+                      : () => _requestFinish(title),
+                  icon: Icon(
+                    grindLocked ? Icons.lock_rounded : Icons.check_circle,
+                    size: 18,
+                  ),
+                  label: Text(
+                    grindLocked ? 'LOCKED UNTIL 00:00' : 'FINISH',
+                    style: _t(13, FontWeight.w800, HonestDonePalette.black,
+                        ls: 1),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -733,6 +818,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -1050,9 +1136,64 @@ class _PermissionRow extends StatelessWidget {
   }
 }
 
+class _CoachFocusRuleBanner extends StatelessWidget {
+  const _CoachFocusRuleBanner({required this.coach});
+  final CoachInfo coach;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.hd;
+    final rule = switch (coach.type) {
+      CoachType.sunny => 'Friendly mode · You can finish the timer anytime.',
+      CoachType.spark =>
+        'Balanced mode · Ending early requires 2 honest reflections (200+ chars each).',
+      CoachType.grind =>
+        'Strict mode · Timer cannot be paused or stopped until it hits 00:00.',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: coach.type == CoachType.grind ? p.amber : p.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          CoachMascot(coachId: coach.id, size: 34),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'COACH ${coach.name.toUpperCase()}',
+                  style: _t(10, FontWeight.w800, p.amberDeep, ls: 1.0),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  rule,
+                  style: _t(12, FontWeight.w500, p.muted, h: 1.3),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
-  const _Header({required this.streak});
+  const _Header({
+    required this.streak,
+    this.locked = false,
+    this.onLockedBackTap,
+  });
   final int streak;
+  final bool locked;
+  final VoidCallback? onLockedBackTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1062,7 +1203,9 @@ class _Header extends StatelessWidget {
       children: [
         if (canPop) ...[
           PressScale(
-            onTap: () => Navigator.of(context).pop(),
+            onTap: locked
+                ? onLockedBackTap
+                : () => Navigator.of(context).pop(),
             child: Container(
               width: 36,
               height: 36,
@@ -1072,9 +1215,9 @@ class _Header extends StatelessWidget {
                 border: Border.all(color: p.border),
               ),
               child: Icon(
-                Icons.arrow_back_rounded,
+                locked ? Icons.lock_outline_rounded : Icons.arrow_back_rounded,
                 size: 19,
-                color: p.ink,
+                color: locked ? p.faint : p.ink,
               ),
             ),
           ),
@@ -1132,10 +1275,12 @@ class _PrimaryAction extends StatelessWidget {
     required this.busy,
     required this.onStart,
     required this.onPause,
+    this.pauseLocked = false,
   });
 
   final FocusState state;
   final bool busy;
+  final bool pauseLocked;
   final VoidCallback onStart;
   final VoidCallback onPause;
 
@@ -1144,9 +1289,10 @@ class _PrimaryAction extends StatelessWidget {
     final p = context.hd;
     final s = context.s;
     final running = state == FocusState.running;
+    final lockedNow = running && pauseLocked;
     final label = switch (state) {
       FocusState.idle => s.start,
-      FocusState.running => s.pause,
+      FocusState.running => lockedNow ? 'LOCKED BY GRIND' : s.pause,
       FocusState.paused => s.resume,
       FocusState.finished => s.restart,
     };
@@ -1155,16 +1301,24 @@ class _PrimaryAction extends StatelessWidget {
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
           backgroundColor: p.card,
-          foregroundColor: p.ink,
+          foregroundColor: lockedNow ? p.muted : p.ink,
           side: BorderSide(color: p.border),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        onPressed: busy ? null : (running ? onPause : onStart),
+        onPressed: (busy || lockedNow) ? null : (running ? onPause : onStart),
         icon: Icon(
-            running ? Icons.pause_circle_outline : Icons.play_circle_outline,
-            size: 18),
-        label: Text(label, style: _t(13, FontWeight.w800, p.ink, ls: 1)),
+          lockedNow
+              ? Icons.lock_outline_rounded
+              : (running
+                  ? Icons.pause_circle_outline
+                  : Icons.play_circle_outline),
+          size: 18,
+        ),
+        label: Text(
+          label,
+          style: _t(13, FontWeight.w800, lockedNow ? p.muted : p.ink, ls: 1),
+        ),
       ),
     );
   }
